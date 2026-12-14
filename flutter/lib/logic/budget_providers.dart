@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/notification_service.dart';
 import '../data/local/database.dart';
 import '../data/repositories/budget_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -42,6 +45,10 @@ final googleAuthRepositoryProvider = Provider<GoogleAuthRepository>((ref) {
 
 final biometricRepositoryProvider = Provider<BiometricRepository>((ref) {
   return BiometricRepository();
+});
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
 });
 
 // ---------------------------------------------------------------------------
@@ -132,6 +139,90 @@ final appLocaleProvider =
 });
 
 // ---------------------------------------------------------------------------
+// Theme mode — light / dark / system (Phase 6)
+// ---------------------------------------------------------------------------
+
+class _ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  _ThemeModeNotifier() : super(ThemeMode.system) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    state = _decode(prefs.getString('app_theme_mode'));
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('app_theme_mode', _encode(mode));
+    state = mode;
+  }
+
+  static ThemeMode _decode(String? value) {
+    switch (value) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
+    }
+  }
+
+  static String _encode(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'light';
+      case ThemeMode.dark:
+        return 'dark';
+      default:
+        return 'system';
+    }
+  }
+}
+
+final appThemeModeProvider =
+    StateNotifierProvider<_ThemeModeNotifier, ThemeMode>((ref) {
+  return _ThemeModeNotifier();
+});
+
+// ---------------------------------------------------------------------------
+// Budget alert notifications (Phase 5)
+// ---------------------------------------------------------------------------
+
+const _kNotificationsEnabledKey = 'budget_alert_notifications';
+
+Future<bool> areNotificationsEnabled() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getBool(_kNotificationsEnabledKey) ?? false;
+}
+
+Future<void> setNotificationsEnabled(bool enabled) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool(_kNotificationsEnabledKey, enabled);
+}
+
+class _NotificationsEnabledNotifier extends StateNotifier<bool> {
+  _NotificationsEnabledNotifier() : super(false) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    state = await areNotificationsEnabled();
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    await setNotificationsEnabled(enabled);
+    state = enabled;
+  }
+}
+
+final notificationsEnabledProvider =
+    StateNotifierProvider<_NotificationsEnabledNotifier, bool>((ref) {
+  return _NotificationsEnabledNotifier();
+});
+
+// ---------------------------------------------------------------------------
 // Month selector — drives all monthly expense queries
 // ---------------------------------------------------------------------------
 
@@ -157,7 +248,40 @@ final budgetAlertsProvider =
     FutureProvider.autoDispose<List<BudgetAlert>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
   await ref.watch(databaseProvider).seedCategories();
-  return repository.budgetAlerts(DateTime.now());
+  final alerts = repository.budgetAlerts(DateTime.now());
+
+  // Fire OS notifications for crossed thresholds (spec §7). Runs
+  // unawaited so the dashboard never blocks on the plugin.
+  unawaited(_fireThresholdNotifications(ref, alerts));
+
+  return alerts;
+});
+
+Future<void> _fireThresholdNotifications(
+  Ref ref,
+  Future<List<BudgetAlert>> alertsFuture,
+) async {
+  try {
+    final enabled = await areNotificationsEnabled();
+    if (!enabled) return;
+    final alerts = await alertsFuture;
+    if (alerts.isEmpty) return;
+    await ref
+        .read(notificationServiceProvider)
+        .showBudgetAlerts([
+      for (final alert in alerts) '${alert.categoryName}: ${alert.percentUsed}% used',
+    ]);
+  } catch (_) {
+    // Notifications are best-effort; never break the dashboard.
+  }
+}
+
+final budgetAlertLinesProvider =
+    FutureProvider.autoDispose<List<String>>((ref) async {
+  final alerts = await ref.watch(budgetAlertsProvider.future);
+  return [
+    for (final alert in alerts) '${alert.categoryName}: ${alert.percentUsed}% used',
+  ];
 });
 
 // ---------------------------------------------------------------------------
@@ -313,6 +437,7 @@ final savingsSummaryProvider =
 final savingsRecordsProvider =
     FutureProvider.autoDispose<List<BudgetTransaction>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
+  await ref.watch(databaseProvider).seedCategories();
   return repository.savingsRecords();
 });
 final savingsSearchProvider = StateProvider.autoDispose<String>((ref) => '');
@@ -328,6 +453,31 @@ final settledDebtsProvider =
     FutureProvider.autoDispose<List<Debt>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
   return repository.debts(settled: true);
+});
+
+/// Home dashboard debt badge (spec §6): net position across all debts.
+final debtTotalsProvider =
+    FutureProvider.autoDispose<({int owe, int owed})>((ref) async {
+  final debts = await ref.watch(debtsProvider.future);
+  var owe = 0;
+  var owed = 0;
+  for (final debt in debts) {
+    if (debt.settled) continue;
+    if (debt.direction == 'i_owe') {
+      owe += debt.convertedAmountMinor;
+    } else {
+      owed += debt.convertedAmountMinor;
+    }
+  }
+  return (owe: owe, owed: owed);
+});
+
+/// Six-month trend data for the Home dashboard chart (Phase 3).
+final sixMonthTrendProvider =
+    FutureProvider.autoDispose<List<TrendPoint>>((ref) async {
+  final repository = ref.watch(budgetRepositoryProvider);
+  await ref.watch(databaseProvider).seedCategories();
+  return repository.sixMonthTrend(DateTime.now());
 });
 
 final exchangeRatesProvider =
@@ -370,6 +520,20 @@ String formatAmount(int minorTnd, String currency,
 
 /// Legacy alias — formats TND millis with TND symbol.
 String formatTnd(int minorUnits) => formatAmount(minorUnits, 'TND');
+
+/// Muted text color that adapts to the current brightness (dark mode).
+Color subtleTextColor(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? Colors.white70
+      : Colors.black54;
+}
+
+/// Elevated surface color (cards, panels) that adapts to dark mode.
+Color surfaceCardColor(BuildContext context) {
+  return Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF232935)
+      : Colors.white;
+}
 
 String _currencySymbol(String currency) {
   const symbols = {

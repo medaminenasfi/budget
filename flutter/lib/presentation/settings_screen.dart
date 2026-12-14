@@ -182,9 +182,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final biometricAsync = ref.watch(biometricAvailableProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
     final localeCode = ref.watch(appLocaleProvider);
+    final themeMode = ref.watch(appThemeModeProvider);
+    final notificationsEnabled = ref.watch(notificationsEnabledProvider);
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0),
+      backgroundColor:
+          dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
       appBar: AppBar(
         title: const Text('Settings'),
         backgroundColor: Colors.transparent,
@@ -199,7 +203,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _sectionHeader(context, 'Profile', Icons.person_outline),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -211,12 +215,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
 
           // ----------------------------------------------------------------
+          // Appearance section (dark mode — Phase 6)
+          // ----------------------------------------------------------------
+          _sectionHeader(context, 'Appearance', Icons.dark_mode_outlined),
+          Card(
+            elevation: 0,
+            color: surfaceCardColor(context),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: DropdownButtonFormField<ThemeMode>(
+                value: themeMode,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.brightness_6_outlined),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  filled: true,
+                  fillColor: dark
+                      ? const Color(0xFF232935)
+                      : const Color(0xFFF7F5F0),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: ThemeMode.system, child: Text('System default')),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+                ],
+                onChanged: (mode) async {
+                  if (mode == null) return;
+                  await ref.read(appThemeModeProvider.notifier).setMode(mode);
+                },
+              ),
+            ),
+          ),
+
+          // ----------------------------------------------------------------
           // Currency section
           // ----------------------------------------------------------------
           _sectionHeader(context, 'Currency', Icons.currency_exchange),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -226,7 +266,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Text('Display Currency',
                       style: theme.textTheme.bodySmall
-                          ?.copyWith(color: Colors.black45)),
+                          ?.copyWith(color: subtleTextColor(context))),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: currency,
@@ -235,7 +275,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12)),
                       filled: true,
-                      fillColor: const Color(0xFFF7F5F0),
+                      fillColor: dark
+                          ? const Color(0xFF232935)
+                          : const Color(0xFFF7F5F0),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
                     ),
@@ -261,7 +303,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Text(
                     'Changing currency updates amounts across the entire app.',
                     style: theme.textTheme.bodySmall
-                        ?.copyWith(color: Colors.black38),
+                        ?.copyWith(color: subtleTextColor(context)),
                   ),
                 ],
               ),
@@ -271,7 +313,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _sectionHeader(context, 'Language', Icons.language),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
@@ -283,7 +325,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12)),
                   filled: true,
-                  fillColor: const Color(0xFFF7F5F0),
+                  fillColor: dark
+                      ? const Color(0xFF232935)
+                      : const Color(0xFFF7F5F0),
                 ),
                 items: const [
                   DropdownMenuItem(value: 'en', child: Text('English')),
@@ -301,11 +345,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _sectionHeader(context, 'More', Icons.tune),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_outlined),
+                  title: const Text('Budget alert notifications'),
+                  subtitle: const Text(
+                      'Get notified when a budget reaches 80% or 100%'),
+                  value: notificationsEnabled,
+                  onChanged: (value) async {
+                    if (value) {
+                      final granted = await ref
+                          .read(notificationServiceProvider)
+                          .requestPermission();
+                      if (!granted && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  'Notification permission was denied.')),
+                        );
+                        return;
+                      }
+                    }
+                    await ref
+                        .read(notificationsEnabledProvider.notifier)
+                        .setEnabled(value);
+                  },
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
                   leading: const Icon(Icons.repeat),
                   title: const Text('Recurring expenses'),
@@ -333,7 +403,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _sectionHeader(context, 'Security', Icons.shield_outlined),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
@@ -342,13 +412,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   data: (available) {
                     if (!available) {
                       return ListTile(
-                        leading: const Icon(Icons.fingerprint,
-                            color: Colors.black38),
+                        leading: Icon(Icons.fingerprint,
+                            color: subtleTextColor(context)),
                         title: const Text('Biometric Login'),
                         subtitle:
                             const Text('Not available on this device'),
-                        trailing: const Icon(Icons.block,
-                            color: Colors.black26, size: 20),
+                        trailing: Icon(Icons.block,
+                            color: subtleTextColor(context), size: 20),
                       );
                     }
                     return SwitchListTile(
@@ -369,7 +439,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       secondary: Icon(Icons.fingerprint,
                           color: biometricEnabled
                               ? theme.colorScheme.primary
-                              : Colors.black45),
+                              : subtleTextColor(context)),
                       title: const Text('Biometric Login'),
                       subtitle: Text(biometricEnabled
                           ? 'Face ID / Fingerprint enabled'
@@ -377,13 +447,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: biometricEnabled,
                       onChanged: (val) async {
                         if (val) {
-                          final ok = await ref
+                          final result = await ref
                               .read(biometricRepositoryProvider)
                               .authenticate();
-                          if (ok) {
+                          if (result.isAuthenticated) {
                             await ref
                                 .read(biometricEnabledProvider.notifier)
                                 .setEnabled(true);
+                          } else if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(result.message ??
+                                    'Authentication was cancelled.'),
+                              ),
+                            );
                           }
                         } else {
                           await ref
@@ -421,7 +498,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _sectionHeader(context, 'About', Icons.info_outline),
           Card(
             elevation: 0,
-            color: Colors.white,
+            color: surfaceCardColor(context),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
@@ -473,16 +550,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 2),
                   Text(user.email,
-                      style: const TextStyle(color: Colors.black54)),
+                      style: TextStyle(color: subtleTextColor(context))),
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.public, size: 14,
-                          color: Colors.black38),
+                      Icon(Icons.public, size: 14,
+                          color: subtleTextColor(context)),
                       const SizedBox(width: 4),
                       Text(user.region,
-                          style: const TextStyle(
-                              color: Colors.black45, fontSize: 13)),
+                          style: TextStyle(
+                              color: subtleTextColor(context), fontSize: 13)),
                     ],
                   ),
                   if (user.isGoogleAccount) ...[
@@ -527,6 +604,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _buildProfileEditForm(ThemeData theme) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -539,7 +617,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             border:
                 OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
-            fillColor: const Color(0xFFF7F5F0),
+            fillColor: dark
+                ? const Color(0xFF232935)
+                : const Color(0xFFF7F5F0),
           ),
         ),
         const SizedBox(height: 12),
@@ -564,7 +644,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             border:
                 OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
-            fillColor: const Color(0xFFF7F5F0),
+            fillColor: dark
+                ? const Color(0xFF232935)
+                : const Color(0xFFF7F5F0),
           ),
           items: kRegions
               .map((r) => DropdownMenuItem(value: r, child: Text(r)))
@@ -605,15 +687,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.black54),
+          Icon(icon, size: 18, color: subtleTextColor(context)),
           const SizedBox(width: 6),
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
-              color: Colors.black45,
+              color: subtleTextColor(context),
             ),
           ),
         ],

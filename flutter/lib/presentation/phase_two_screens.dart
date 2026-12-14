@@ -39,9 +39,9 @@ class SpecialPurchasesScreen extends ConsumerWidget {
                   spentLabel: 'Funded',
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Add an item and its price, then add money until you reach the full amount.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: subtleTextColor(context)),
                 ),
                 const SizedBox(height: 18),
                 TextField(
@@ -230,7 +230,7 @@ class _AddSpecialPurchaseDialogState
             final appCurr = ref.watch(appCurrencyProvider);
             return Text(
               'Preview: ${formatAmount(convertPreview(preview, currency, rate), appCurr)}',
-              style: const TextStyle(color: Colors.black54),
+              style: TextStyle(color: subtleTextColor(context)),
             );
           }),
         ],
@@ -380,7 +380,9 @@ class _FundingItemCard extends ConsumerWidget {
                   ? 'Completed ${formatAmount(item.amountMinor, currency)}'
                   : 'Saved ${formatAmount(saved, currency)} · Remaining ${formatAmount(remaining, currency)}',
               style: TextStyle(
-                color: done ? Colors.green.shade700 : Colors.black54,
+                color: done
+                    ? Colors.green.shade700
+                    : subtleTextColor(context),
               ),
             ),
             if (!done)
@@ -488,6 +490,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
   final budgetController = TextEditingController();
   DateTime startDate = DateTime.now();
   DateTime endDate = DateTime.now().add(const Duration(days: 7));
+  int _existingSpent = 0;
 
   @override
   void initState() {
@@ -497,7 +500,29 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
       destinationController.text = initial.destination;
       startDate = initial.startDate;
       endDate = initial.endDate;
+      _loadExistingTripValues(initial);
     }
+  }
+
+  Future<void> _loadExistingTripValues(Trip trip) async {
+    final database = ref.read(databaseProvider);
+    final budgetRows = await (database.select(database.budgets)
+          ..where((budget) => budget.id.equals(trip.budgetId))
+          ..limit(1))
+        .get();
+    final expenses =
+        await ref.read(budgetRepositoryProvider).travelExpenses(trip.id);
+    if (!mounted) return;
+    setState(() {
+      if (budgetRows.isNotEmpty) {
+        budgetController.text =
+            (budgetRows.first.amountMinor / 1000).toStringAsFixed(3);
+      }
+      _existingSpent = expenses.fold<int>(
+        0,
+        (sum, expense) => sum + expense.convertedAmountMinor,
+      );
+    });
   }
 
   @override
@@ -561,9 +586,19 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
             return Text(
               'Preview: ${destinationController.text.trim().isEmpty ? 'New trip' : destinationController.text.trim()}\n'
               'Budget ${formatAmount(budget, curr)} · Remaining ${formatAmount(budget, curr)} (no expenses yet)',
-              style: const TextStyle(color: Colors.black54),
+              style: TextStyle(color: subtleTextColor(context)),
             );
           }),
+          if (_existingSpent > 0)
+            Consumer(builder: (context, ref, _) {
+              final curr = ref.watch(appCurrencyProvider);
+              return Text(
+                'Existing expenses ${formatAmount(_existingSpent, curr)}. '
+                'Remaining after this budget: '
+                '${formatAmount(budget - _existingSpent, curr)}',
+                style: TextStyle(color: subtleTextColor(context)),
+              );
+            }),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -686,6 +721,8 @@ class TripDetailsScreen extends ConsumerWidget {
                             .read(budgetRepositoryProvider)
                             .deleteTravelExpense(item.id);
                         ref.invalidate(travelExpensesProvider(trip.id));
+                        ref.invalidate(tripsProvider);
+                        ref.invalidate(dashboardProvider);
                       },
                       child: Card(
                         elevation: 0,
@@ -800,6 +837,8 @@ class _AddTravelExpenseDialogState
       );
     }
     ref.invalidate(travelExpensesProvider(widget.tripId));
+    ref.invalidate(tripsProvider);
+    ref.invalidate(dashboardProvider);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -886,9 +925,9 @@ class SavingsScreen extends ConsumerWidget {
                   spentLabel: 'Saved',
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Add a new goal, then add money until it is complete. You can have many goals.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: subtleTextColor(context)),
                 ),
                 const SizedBox(height: 18),
                 TextField(
@@ -1148,26 +1187,30 @@ class PhaseTwoSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF232935)
+          : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Row(
           children: [
-            Expanded(child: _summaryMetric(budgetLabel, summary.budgetMinor)),
-            Expanded(child: _summaryMetric(spentLabel, summary.spentMinor)),
             Expanded(
-                child: _summaryMetric('Remaining', summary.remainingMinor)),
+                child: _summaryMetric(context, budgetLabel, summary.budgetMinor)),
+            Expanded(
+                child: _summaryMetric(context, spentLabel, summary.spentMinor)),
+            Expanded(child: _summaryMetric(
+                context, 'Remaining', summary.remainingMinor)),
           ],
         ),
       ),
     );
   }
 
-  Widget _summaryMetric(String label, int? amount) {
+  Widget _summaryMetric(BuildContext context, String label, int? amount) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.black54)),
+        Text(label, style: TextStyle(color: subtleTextColor(context))),
         const SizedBox(height: 5),
         Consumer(builder: (context, ref, _) {
           final curr = ref.watch(appCurrencyProvider);

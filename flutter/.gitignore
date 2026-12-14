@@ -41,3 +41,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local service configuration. Supply these through your CI/CD secret store.
+.env
+.env.*
+!.env.example
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

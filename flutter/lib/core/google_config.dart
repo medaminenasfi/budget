@@ -8,8 +8,10 @@
 ///    - http://localhost
 ///    - http://localhost:port   (use the port from `flutter run -d chrome`)
 /// 6. Create, copy the Client ID (ends with `.apps.googleusercontent.com`)
-/// 7. Paste it between the quotes below, then hot restart
+/// 7. Supply it at build/run time, never in source control:
+///    `flutter run -d chrome --dart-define=GOOGLE_WEB_CLIENT_ID=...`
 ///
 /// Android and iPhone do **not** use this file. They use the app package name
 /// and SHA-1 in an Android OAuth client instead.
-const String kGoogleWebClientId = '';
+const String kGoogleWebClientId =
+    String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');

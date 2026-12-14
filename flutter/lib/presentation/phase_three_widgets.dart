@@ -36,7 +36,7 @@ class SpendingPieChart extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: surfaceCardColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -119,7 +119,7 @@ class SavingsBarChart extends StatelessWidget {
         1.2;
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: surfaceCardColor(context),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -191,7 +191,7 @@ class SixMonthTrendChart extends StatelessWidget {
         .fold<int>(0, (max, value) => value > max ? value : max);
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: surfaceCardColor(context),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(

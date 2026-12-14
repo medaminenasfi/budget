@@ -74,7 +74,7 @@ class DebtTrackerScreen extends ConsumerWidget {
                           Text(
                             'Remaining',
                             style: TextStyle(
-                                color: Colors.black45, fontSize: 11),
+                                color: subtleTextColor(context), fontSize: 11),
                           ),
                         ],
                       ),
@@ -96,8 +96,8 @@ class DebtTrackerScreen extends ConsumerWidget {
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
                 data: (done) => done.isEmpty
-                    ? const Text('No settled debts yet.',
-                        style: TextStyle(color: Colors.black45))
+                    ? Text('No settled debts yet.',
+                        style: TextStyle(color: subtleTextColor(context)))
                     : Column(
                         children: done
                             .map((debt) => ListTile(
@@ -139,25 +139,25 @@ class _DebtTotals extends StatelessWidget {
         .fold<int>(0, (sum, debt) => sum + debt.convertedAmountMinor);
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: surfaceCardColor(context),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Row(
           children: [
-            Expanded(child: _metric('I owe', owe)),
-            Expanded(child: _metric('Owed to me', owed)),
-            Expanded(child: _metric('Net', owe - owed)),
+            Expanded(child: _metric(context, 'I owe', owe)),
+            Expanded(child: _metric(context, 'Owed to me', owed)),
+            Expanded(child: _metric(context, 'Net', owe - owed)),
           ],
         ),
       ),
     );
   }
 
-  Widget _metric(String label, int amount) {
+  Widget _metric(BuildContext context, String label, int amount) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.black54)),
+        Text(label, style: TextStyle(color: subtleTextColor(context))),
         const SizedBox(height: 4),
         Consumer(builder: (context, ref, _) {
           final curr = ref.watch(appCurrencyProvider);

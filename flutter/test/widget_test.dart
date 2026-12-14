@@ -1,13 +1,117 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:smart_budget_manager/main.dart';
+import 'package:smart_budget_manager/data/repositories/budget_repository.dart';
+import 'package:smart_budget_manager/logic/budget_providers.dart';
+import 'package:smart_budget_manager/presentation/phase_three_widgets.dart';
 
 void main() {
-  testWidgets('app shell loads', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: SmartBudgetApp()));
-    await tester.pump();
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    expect(find.text('Smart Budget'), findsOneWidget);
+  group('formatAmount', () {
+    test('formats TND in millimes', () {
+      expect(formatAmount(1234567, 'TND'), '1234.567 TND');
+    });
+
+    test('formats negative TND', () {
+      expect(formatAmount(-500, 'TND'), '-0.500 TND');
+    });
+
+    test('converts TND millis to foreign currency via rate', () {
+      // 3_400_000 millis TND at 3.4 TND/EUR → 1000.00 €
+      expect(formatAmount(3400000, 'EUR', exchangeRate: 3.4), '1000.00 €');
+    });
+  });
+
+  group('subtleTextColor', () {
+    testWidgets('adapts to dark and light brightness', (tester) async {
+      late Color light;
+      late Color dark;
+      await tester.pumpWidget(
+        Consumer(builder: (context, _, __) {
+          return MaterialApp(
+            theme: ThemeData(brightness: Brightness.light),
+            darkTheme: ThemeData(brightness: Brightness.dark),
+            home: Builder(
+              builder: (context) {
+                light = subtleTextColor(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          themeMode: ThemeMode.dark,
+          theme: ThemeData(brightness: Brightness.light),
+          darkTheme: ThemeData(brightness: Brightness.dark),
+          home: Builder(
+            builder: (context) {
+              dark = subtleTextColor(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(light, isNot(dark));
+    });
+  });
+
+  group('SixMonthTrendChart', () {
+    testWidgets('renders six months of trend points', (tester) async {
+      final now = DateTime.now();
+      final points = [
+        for (var i = 5; i >= 0; i--)
+          TrendPoint(
+            month: DateTime(now.year, now.month - i),
+            totals: {
+              'monthly': 100000 * (6 - i),
+              'travel': 50000,
+              'savings': 25000,
+              'special': 0,
+            },
+          ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: SixMonthTrendChart(points: points))),
+      );
+      expect(find.text('Six-month trend'), findsOneWidget);
+      // One legend label per tracked category type.
+      expect(find.text('monthly'), findsOneWidget);
+      expect(find.text('travel'), findsOneWidget);
+    });
+
+    testWidgets('renders nothing without points', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: SixMonthTrendChart(points: [])),
+        ),
+      );
+      expect(find.text('Six-month trend'), findsNothing);
+    });
+  });
+
+  group('ThemeMode persistence', () {
+    test('loads persisted dark mode and updates state', () async {
+      SharedPreferences.setMockInitialValues({'app_theme_mode': 'dark'});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      // Instantiate the lazy notifier, then let the async prefs load finish.
+      container.read(appThemeModeProvider.notifier);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(container.read(appThemeModeProvider), ThemeMode.dark);
+
+      await container.read(appThemeModeProvider.notifier).setMode(
+            ThemeMode.light,
+          );
+      expect(container.read(appThemeModeProvider), ThemeMode.light);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('app_theme_mode'), 'light');
+    });
   });
 }

@@ -10,9 +10,10 @@ import 'data/models/default_categories.dart';
 import 'data/repositories/budget_repository.dart';
 import 'logic/budget_providers.dart';
 import 'presentation/phase_two_screens.dart';
-import 'presentation/phase_three_widgets.dart';
 import 'presentation/phase_four_screens.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'presentation/auth_screens.dart';
+import 'presentation/phase_three_widgets.dart';
 import 'presentation/settings_screen.dart';
 
 void main() {
@@ -20,26 +21,41 @@ void main() {
   runApp(const ProviderScope(child: SmartBudgetApp()));
 }
 
-class SmartBudgetApp extends ConsumerWidget {
+class SmartBudgetApp extends ConsumerStatefulWidget {
   const SmartBudgetApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SmartBudgetApp> createState() => _SmartBudgetAppState();
+}
+
+class _SmartBudgetAppState extends ConsumerState<SmartBudgetApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Initialize the notification plugin and prime budget alerts so
+    // crossed thresholds fire OS notifications on every launch (spec §7).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(notificationServiceProvider).initialize();
+      ref.read(budgetAlertsProvider.future);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final localeCode = ref.watch(appLocaleProvider);
+    final themeMode = ref.watch(appThemeModeProvider);
     return MaterialApp(
       title: 'Smart Budget Manager',
       debugShowCheckedModeBanner: false,
       locale: Locale(localeCode),
-      supportedLocales: const [
-        Locale('en'),
-        Locale('fr'),
-        Locale('ar'),
-      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      themeMode: themeMode,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF2F6690),
@@ -68,6 +84,7 @@ class SmartBudgetApp extends ConsumerWidget {
           fillColor: Colors.white,
         ),
       ),
+      darkTheme: _darkTheme(),
       initialRoute: '/',
       routes: {
         '/': (context) => const _AppStartup(),
@@ -75,6 +92,39 @@ class SmartBudgetApp extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Dark theme — mirrors the light seed so dark mode (Phase 6) stays on-brand.
+ThemeData _darkTheme() {
+  return ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: const Color(0xFF2F6690),
+      brightness: Brightness.dark,
+    ),
+    scaffoldBackgroundColor: const Color(0xFF171B22),
+    useMaterial3: true,
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return const Color(0xFF7FB2DC);
+        }
+        return Colors.grey.shade600;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return const Color(0xFF7FB2DC).withOpacity(0.45);
+        }
+        return Colors.white24;
+      }),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      filled: true,
+      fillColor: const Color(0xFF232935),
+    ),
+    cardTheme: const CardThemeData(color: Color(0xFF232935)),
+  );
 }
 
 /// Handles first-launch routing: checks onboarding & session.
@@ -202,7 +252,7 @@ class HomeScreen extends ConsumerWidget {
                     Text(
                       'This month in $currency',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.black54,
+                            color: subtleTextColor(context),
                           ),
                     ),
                   ],
@@ -210,6 +260,9 @@ class HomeScreen extends ConsumerWidget {
               }),
               const SizedBox(height: 22),
               ...summaries.map((summary) => _SummaryCard(summary: summary)),
+              const _DebtSummaryBadge(),
+              const SizedBox(height: 14),
+              const _HomeTrendChart(),
               alerts.when(
                 loading: () => const SizedBox.shrink(),
                 error: (_, __) => const SizedBox.shrink(),
@@ -238,6 +291,64 @@ class HomeScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('Add expense'),
       ),
+    );
+  }
+}
+
+/// Optional debt summary badge on the dashboard (spec §6):
+/// "You owe X · Owed Y" — hidden when there are no unsettled debts.
+class _DebtSummaryBadge extends ConsumerWidget {
+  const _DebtSummaryBadge();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final totals = ref.watch(debtTotalsProvider);
+    return totals.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (totals) {
+        if (totals.owe == 0 && totals.owed == 0) {
+          return const SizedBox.shrink();
+        }
+        final currency = ref.watch(appCurrencyProvider);
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Card(
+            elevation: 0,
+            color: dark ? const Color(0xFF232935) : Colors.white,
+            child: ListTile(
+              onTap: () => _openCategory(context, 'debt'),
+              leading: Icon(Icons.account_balance,
+                  color: Theme.of(context).colorScheme.primary),
+              title: Text(
+                'You owe ${formatAmount(totals.owe, currency)} · '
+                'Owed ${formatAmount(totals.owed, currency)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Net: ${formatAmount(totals.owed - totals.owe, currency)}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Six-month trend chart on the Home dashboard (Phase 3, spec §6).
+class _HomeTrendChart extends ConsumerWidget {
+  const _HomeTrendChart();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trend = ref.watch(sixMonthTrendProvider);
+    return trend.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (points) => SixMonthTrendChart(points: points),
     );
   }
 }
@@ -292,7 +403,7 @@ class _SummaryCard extends ConsumerWidget {
                       style: TextStyle(
                         color: summary.remainingMinor < 0
                             ? Colors.red.shade700
-                            : Colors.black54,
+                            : subtleTextColor(context),
                       ),
                     ),
                   ],
@@ -453,7 +564,9 @@ class MonthlyExpensesScreen extends ConsumerWidget {
                       },
                       child: Card(
                         elevation: 0,
-                        color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF232935)
+                            : Colors.white,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                         child: ListTile(
@@ -470,7 +583,7 @@ class MonthlyExpensesScreen extends ConsumerWidget {
                                   fontWeight: FontWeight.w600)),
                           subtitle: Text(
                             '${item.subcategory ?? 'General'} · ${shortDate(item.date)}',
-                            style: const TextStyle(color: Colors.black45),
+                            style: TextStyle(color: subtleTextColor(context)),
                           ),
                           trailing: Text(
                             formatAmount(item.amountMinor, currency),
@@ -548,7 +661,9 @@ class _MonthSelector extends ConsumerWidget {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF232935)
+            : Colors.white,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -694,10 +809,12 @@ class _MonthSelector extends ConsumerWidget {
                               _shortMonth(month),
                               style: TextStyle(
                                 color: isFuture
-                                    ? Colors.black26
+                                    ? Colors.grey
                                     : isSelected
                                         ? Colors.white
-                                        : Colors.black87,
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
                                 fontWeight: isSelected
                                     ? FontWeight.w700
                                     : FontWeight.normal,
@@ -785,7 +902,9 @@ class _MonthlyFilterPanelState
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF232935)
+            : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.black.withOpacity(0.08)),
       ),
@@ -795,12 +914,13 @@ class _MonthlyFilterPanelState
         children: [
           Row(
             children: [
-              const Icon(Icons.filter_alt_outlined,
-                  size: 18, color: Colors.black54),
+              Icon(Icons.filter_alt_outlined,
+                  size: 18, color: subtleTextColor(context)),
               const SizedBox(width: 6),
-              const Text('Filters',
+              Text('Filters',
                   style: TextStyle(
-                      fontWeight: FontWeight.w700, color: Colors.black54)),
+                      fontWeight: FontWeight.w700,
+                      color: subtleTextColor(context))),
               const Spacer(),
               if (hasFilters)
                 TextButton.icon(
@@ -948,7 +1068,9 @@ class _MonthlyBudgetSummary extends ConsumerWidget {
     final currency = ref.watch(appCurrencyProvider);
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF232935)
+          : Colors.white,
       shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -1008,7 +1130,7 @@ class _BudgetMetric extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text(label, style: TextStyle(color: subtleTextColor(context))),
           const SizedBox(height: 5),
           Text(
             value,
@@ -1188,8 +1310,8 @@ class _AddExpenseDialogState extends ConsumerState<AddExpenseDialog> {
             const SizedBox(height: 8),
             Text(
               'Converted: ${formatAmount(((parseCurrencyMinor(amountController.text, currency) ?? 0) * rate * (currency == 'TND' ? 1 : 10)).round(), ref.read(appCurrencyProvider))}',
-              style: const TextStyle(
-                  color: Colors.black54, fontSize: 13),
+              style: TextStyle(
+                  color: subtleTextColor(context), fontSize: 13),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(

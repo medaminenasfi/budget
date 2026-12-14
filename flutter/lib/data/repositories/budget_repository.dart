@@ -5,7 +5,8 @@ import '../local/database.dart';
 int fundedAmount(String? notes, {required int targetMinor, required bool completed}) {
   final match = RegExp(r'saved:(\d+)').firstMatch(notes ?? '');
   if (match != null) {
-    return int.tryParse(match.group(1)!) ?? 0;
+    final saved = int.tryParse(match.group(1)!) ?? 0;
+    return saved.clamp(0, targetMinor).toInt();
   }
   return completed ? targetMinor : 0;
 }
@@ -360,8 +361,8 @@ class BudgetRepository {
       targetMinor: item.amountMinor,
       completed: item.isPurchased,
     );
-    final next = already + addMinor;
-    final done = next >= item.amountMinor;
+    final next = (already + addMinor).clamp(0, item.amountMinor).toInt();
+    final done = next == item.amountMinor;
     await (database.update(database.budgetTransactions)
           ..where((transaction) => transaction.id.equals(item.id)))
         .write(
@@ -440,6 +441,15 @@ class BudgetRepository {
     required int amountMinor,
     required String currency,
   }) async {
+    final existing = await (database.select(database.budgetTransactions)
+          ..where((item) => item.id.equals(id))
+          ..limit(1))
+        .getSingle();
+    final funded = fundedAmount(
+      existing.notes,
+      targetMinor: amountMinor,
+      completed: existing.isPurchased,
+    );
     final rate = await exchangeRate(currency);
     await (database.update(database.budgetTransactions)
           ..where((item) => item.id.equals(id)))
@@ -451,6 +461,8 @@ class BudgetRepository {
         convertedAmountMinor:
             Value(convertToTndMinor(amountMinor, currency, rate)),
         exchangeRate: Value(rate),
+        notes: Value(writeFundedAmount(funded)),
+        isPurchased: Value(funded == amountMinor),
       ),
     );
   }
@@ -625,8 +637,8 @@ class BudgetRepository {
       targetMinor: item.amountMinor,
       completed: item.isPurchased,
     );
-    final next = already + addMinor;
-    final done = next >= item.amountMinor;
+    final next = (already + addMinor).clamp(0, item.amountMinor).toInt();
+    final done = next == item.amountMinor;
     await (database.update(database.budgetTransactions)
           ..where((transaction) => transaction.id.equals(item.id)))
         .write(
@@ -651,6 +663,15 @@ class BudgetRepository {
     required int amountMinor,
     required String currency,
   }) async {
+    final existing = await (database.select(database.budgetTransactions)
+          ..where((item) => item.id.equals(id))
+          ..limit(1))
+        .getSingle();
+    final funded = fundedAmount(
+      existing.notes,
+      targetMinor: amountMinor,
+      completed: existing.isPurchased,
+    );
     final rate = await exchangeRate(currency);
     await (database.update(database.budgetTransactions)
           ..where((item) => item.id.equals(id)))
@@ -662,6 +683,8 @@ class BudgetRepository {
         convertedAmountMinor:
             Value(convertToTndMinor(amountMinor, currency, rate)),
         exchangeRate: Value(rate),
+        notes: Value(writeFundedAmount(funded)),
+        isPurchased: Value(funded == amountMinor),
       ),
     );
   }
@@ -713,7 +736,12 @@ class BudgetRepository {
   }) async {
     final remaining = debt.amountMinor - payMinor;
     if (remaining <= 0) {
-      await settleDebt(debt.id);
+      await (database.update(database.debts)..where((d) => d.id.equals(debt.id)))
+          .write(const DebtsCompanion(
+        amountMinor: Value(0),
+        convertedAmountMinor: Value(0),
+        settled: Value(true),
+      ));
       return;
     }
     final rate = await exchangeRate(debt.currency);
@@ -730,7 +758,11 @@ class BudgetRepository {
 
   Future<void> settleDebt(int id) async {
     await (database.update(database.debts)..where((debt) => debt.id.equals(id)))
-        .write(const DebtsCompanion(settled: Value(true)));
+        .write(const DebtsCompanion(
+      amountMinor: Value(0),
+      convertedAmountMinor: Value(0),
+      settled: Value(true),
+    ));
   }
 
   Future<void> deleteDebt(int id) {
@@ -835,31 +867,46 @@ class BudgetRepository {
         .get();
     var inserted = 0;
     for (final rule in rules) {
-      final converted = convertToTndMinor(
-        rule.amountMinor,
-        rule.currency,
-        rule.exchangeRate,
-      );
-      await database.into(database.budgetTransactions).insert(
-            BudgetTransactionsCompanion.insert(
-              categoryId: rule.categoryId,
-              title: rule.title,
-              subcategory: Value(rule.subcategory),
-              amountMinor: rule.amountMinor,
-              currency: Value(rule.currency),
-              convertedAmountMinor: converted,
-              exchangeRate: Value(rule.exchangeRate),
-              date: rule.nextDueDate,
-              isRecurring: const Value(true),
-            ),
-          );
-      await (database.update(database.recurringRules)
-            ..where((item) => item.id.equals(rule.id)))
-          .write(
-        RecurringRulesCompanion(
-            nextDueDate: Value(_advance(rule.nextDueDate, rule.frequency))),
-      );
-      inserted++;
+      var dueDate = rule.nextDueDate;
+      while (!dueDate.isAfter(now)) {
+        final occurrenceKey =
+            'recurring-rule:${rule.id}:${dueDate.microsecondsSinceEpoch}';
+        final didInsert = await database.transaction(() async {
+          final existing = await (database.select(database.budgetTransactions)
+                ..where((item) => item.notes.equals(occurrenceKey))
+                ..limit(1))
+              .get();
+          if (existing.isEmpty) {
+            final converted = convertToTndMinor(
+              rule.amountMinor,
+              rule.currency,
+              rule.exchangeRate,
+            );
+            await database.into(database.budgetTransactions).insert(
+                  BudgetTransactionsCompanion.insert(
+                    categoryId: rule.categoryId,
+                    title: rule.title,
+                    subcategory: Value(rule.subcategory),
+                    amountMinor: rule.amountMinor,
+                    currency: Value(rule.currency),
+                    convertedAmountMinor: converted,
+                    exchangeRate: Value(rule.exchangeRate),
+                    date: dueDate,
+                    isRecurring: const Value(true),
+                    notes: Value(occurrenceKey),
+                  ),
+                );
+          }
+          await (database.update(database.recurringRules)
+                ..where((item) => item.id.equals(rule.id)))
+              .write(RecurringRulesCompanion(
+            nextDueDate: Value(_advance(dueDate, rule.frequency)),
+          ));
+          return existing.isEmpty;
+        });
+        if (didInsert) inserted++;
+        dueDate = _advance(dueDate, rule.frequency);
+      }
     }
     return inserted;
   }

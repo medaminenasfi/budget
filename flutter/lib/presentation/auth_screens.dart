@@ -141,8 +141,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0),
+      backgroundColor:
+          dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxHeight < 80 || constraints.maxWidth < 80) {
@@ -165,7 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         borderRadius: BorderRadius.circular(2),
                         color: i <= _page
                             ? theme.colorScheme.primary
-                            : Colors.black12,
+                            : (dark ? Colors.white24 : Colors.black12),
                       ),
                     ),
                   );
@@ -214,7 +216,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 8),
           Text('Create your account to get started.',
               style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: Colors.black54)),
+                  ?.copyWith(color: subtleTextColor(context))),
           const SizedBox(height: 32),
           _field(
             controller: _nameCtrl,
@@ -241,9 +243,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   _obscurePassword
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
-                  color: _obscurePassword
-                      ? Colors.black45
-                      : theme.colorScheme.primary,
+                  color:                        _obscurePassword
+                            ? subtleTextColor(context)
+                            : theme.colorScheme.primary,
                 ),
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
@@ -251,7 +253,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12)),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: surfaceCardColor(context),
             ),
           ),
           if (_error != null) ...[
@@ -293,7 +295,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               const Expanded(child: Divider()),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text('or', style: TextStyle(color: Colors.black45)),
+                child:
+                    Text('or', style: TextStyle(color: subtleTextColor(context))),
               ),
               const Expanded(child: Divider()),
             ],
@@ -308,7 +311,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
                 side: const BorderSide(color: Colors.black12),
-                backgroundColor: Colors.white,
+                backgroundColor: surfaceCardColor(context),
               ),
               icon: const GoogleGIcon(),
               label: const Text('Continue with Google',
@@ -342,7 +345,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 8),
           Text('Set your region and preferred currency.',
               style: theme.textTheme.bodyLarge
-                  ?.copyWith(color: Colors.black54)),
+                  ?.copyWith(color: subtleTextColor(context))),
           const SizedBox(height: 32),
           // Region
           DropdownButtonFormField<String>(
@@ -353,7 +356,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: surfaceCardColor(context),
             ),
             items: kRegions
                 .map((r) => DropdownMenuItem(value: r, child: Text(r)))
@@ -370,7 +373,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: surfaceCardColor(context),
             ),
             items: kSupportedCurrencies
                 .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -455,7 +458,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         border:
             OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: surfaceCardColor(context),
       ),
     );
   }
@@ -536,15 +539,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final enabled =
         await ref.read(settingsRepositoryProvider).isBiometricEnabled();
     if (!enabled) return;
-    final ok = await repo.authenticate();
+    final result = await repo.authenticate();
     if (!mounted) return;
-    if (ok) {
+    if (result.isAuthenticated) {
       final profile =
           await ref.read(settingsRepositoryProvider).getProfile();
       if (profile != null) {
         ref.read(currentUserProvider.notifier).state = profile;
         _goHome();
       }
+    } else {
+      setState(() => _error = result.message);
     }
   }
 
@@ -588,9 +593,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final biometricAsync = ref.watch(biometricAvailableProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0),
+      backgroundColor:
+          dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxHeight < 80 || constraints.maxWidth < 80) {
@@ -622,7 +629,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 6),
                 Text('Sign in to your budget',
                     style: theme.textTheme.bodyLarge
-                        ?.copyWith(color: Colors.black54)),
+                        ?.copyWith(color: subtleTextColor(context))),
                 const SizedBox(height: 32),
                 TextField(
                   controller: _emailCtrl,
@@ -633,7 +640,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: surfaceCardColor(context),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -648,8 +655,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         _obscure
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: _obscure
-                            ? Colors.black45
+                        color:                        _obscure
+                            ? subtleTextColor(context)
                             : theme.colorScheme.primary,
                       ),
                       onPressed: () =>
@@ -658,7 +665,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: surfaceCardColor(context),
                   ),
                   onSubmitted: (_) => _login(),
                 ),
@@ -744,7 +751,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text('or',
-                          style: TextStyle(color: Colors.black45)),
+                          style: TextStyle(color: subtleTextColor(context))),
                     ),
                     const Expanded(child: Divider()),
                   ],
@@ -759,7 +766,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                       side: const BorderSide(color: Colors.black12),
-                      backgroundColor: Colors.white,
+                      backgroundColor: surfaceCardColor(context),
                     ),
                     icon: const GoogleGIcon(),
                     label: const Text('Continue with Google',
@@ -803,9 +810,14 @@ class BiometricSetupScreen extends ConsumerWidget {
 
     Future<void> enable() async {
       final biometricRepo = ref.read(biometricRepositoryProvider);
-      final ok = await biometricRepo.authenticate();
-      if (ok) {
+      final result = await biometricRepo.authenticate();
+      if (result.isAuthenticated) {
         await ref.read(biometricEnabledProvider.notifier).setEnabled(true);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.message ?? 'Authentication was cancelled.')),
+        );
+        return;
       }
       if (!context.mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
@@ -816,7 +828,10 @@ class BiometricSetupScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F5F0),
+      backgroundColor:
+          Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF171B22)
+              : const Color(0xFFF7F5F0),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -844,7 +859,8 @@ class BiometricSetupScreen extends ConsumerWidget {
               Text(
                 'Use Face ID, Touch ID, or fingerprint to quickly access your budget without typing your password.',
                 style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: Colors.black54, height: 1.5),
+                    ?.copyWith(
+                        color: subtleTextColor(context), height: 1.5),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),
@@ -865,8 +881,8 @@ class BiometricSetupScreen extends ConsumerWidget {
               const SizedBox(height: 14),
               TextButton(
                 onPressed: skip,
-                child: const Text('Skip for now',
-                    style: TextStyle(color: Colors.black54)),
+                child: Text('Skip for now',
+                    style: TextStyle(color: subtleTextColor(context))),
               ),
             ],
           ),

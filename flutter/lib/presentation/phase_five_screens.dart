@@ -33,10 +33,10 @@ class RecurringRulesScreen extends ConsumerWidget {
         data: (items) => ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const Text(
+                  Text(
                     'Recurring expenses are bills or subscriptions (rent, Netflix). '
                     'When the due date arrives, the app adds them to Monthly Expenses automatically.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: subtleTextColor(context)),
                   ),
                   const SizedBox(height: 16),
                   if (items.isEmpty)

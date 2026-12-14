@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -110,38 +111,37 @@ class LocalAuthRepository {
 }
 
 /// Wraps google_sign_in. Returns a [UserProfile]-compatible map.
-/// Note: Requires google-services.json / GoogleService-Info.plist configured.
+///
+/// The direct Google Sign-In flow uses a Web OAuth client ID as its server
+/// client ID on Android. It is supplied with `--dart-define`, never from a
+/// checked-in file. Firebase configuration is not required for this flow.
 class GoogleAuthRepository {
   GoogleAuthRepository(this._db, this._settings);
 
   final AppDatabase _db;
   final SettingsRepository _settings;
 
-  static String get _webClientId {
-    const fromEnv = String.fromEnvironment('GOOGLE_CLIENT_ID');
-    if (fromEnv.isNotEmpty) return fromEnv;
+  static String get _clientId {
     return kGoogleWebClientId;
   }
 
   static final _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    clientId: kIsWeb ? _webClientId : null,
+    clientId: _clientId.isEmpty ? null : _clientId,
   );
 
   /// Initiates Google Sign-In. Returns null if the user cancelled.
   /// Throws [GoogleSignInFailure] when configuration or the Google SDK fails.
   Future<UserProfile?> signInWithGoogle() async {
-    if (kIsWeb && _webClientId.isEmpty) {
+    if (_clientId.isEmpty) {
       throw GoogleSignInFailure(
-        'Google on Chrome needs a Web client ID. '
-        'Paste it in flutter/lib/core/google_config.dart '
-        '(see comments in that file). Email/password works without it. '
-        'On a phone, Google does not use this key.',
+        'Google Sign-In is not configured. Start the app with '
+        '--dart-define=GOOGLE_WEB_CLIENT_ID=your-client-id. '
+        'The .env file is not loaded automatically by Flutter.',
       );
     }
     try {
       GoogleSignInAccount? account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
       account ??= await _googleSignIn.signIn();
       if (account == null) return null;
 
@@ -217,7 +217,22 @@ class GoogleSignInFailure implements Exception {
   String toString() => message;
 }
 
-/// Wraps local_auth for biometric authentication.
+/// The outcome of an on-device authentication attempt.
+///
+/// [message] is safe to display to the user. Keeping it here means callers no
+/// longer have to turn every platform error into an indistinguishable `false`.
+class BiometricAuthResult {
+  const BiometricAuthResult._(this.isAuthenticated, this.message);
+
+  const BiometricAuthResult.success() : this._(true, null);
+
+  const BiometricAuthResult.failure(String message) : this._(false, message);
+
+  final bool isAuthenticated;
+  final String? message;
+}
+
+/// Wraps local_auth for biometric and Windows Hello authentication.
 class BiometricRepository {
   static final _auth = LocalAuthentication();
 
@@ -240,21 +255,53 @@ class BiometricRepository {
     }
   }
 
-  /// Returns true if biometric auth succeeded.
-  Future<bool> authenticate() async {
-    if (kIsWeb) return false;
+  /// Prompts for a biometric on mobile, or Windows Hello on Windows.
+  ///
+  /// Windows Hello does not allow apps to select biometrics only, so Windows
+  /// may offer a configured PIN as well. Android and Apple platforms require a
+  /// biometric here, matching the wording of this app's security setting.
+  Future<BiometricAuthResult> authenticate() async {
+    if (kIsWeb) {
+      return const BiometricAuthResult.failure(
+        'Device authentication is not supported in a web browser.',
+      );
+    }
     try {
-      return await _auth.authenticate(
+      final authenticated = await _auth.authenticate(
         localizedReason: 'Authenticate to access your budget',
-        options: const AuthenticationOptions(
-          biometricOnly: false,
+        options: AuthenticationOptions(
+          biometricOnly: defaultTargetPlatform != TargetPlatform.windows,
           stickyAuth: true,
           useErrorDialogs: true,
-          sensitiveTransaction: true,
+          sensitiveTransaction: false,
         ),
       );
+      return authenticated
+          ? const BiometricAuthResult.success()
+          : const BiometricAuthResult.failure('Authentication was cancelled.');
+    } on PlatformException catch (error) {
+      return BiometricAuthResult.failure(_messageFor(error.code));
     } catch (_) {
-      return false;
+      return const BiometricAuthResult.failure(
+        'Could not start device authentication. Check your device security settings and try again.',
+      );
+    }
+  }
+
+  String _messageFor(String code) {
+    switch (code.toLowerCase()) {
+      case 'notavailable':
+      case 'nobiometrichardware':
+        return 'No biometric hardware is available on this device.';
+      case 'notenrolled':
+        return 'Set up Face ID, fingerprint, or another biometric in your device settings first.';
+      case 'lockedout':
+      case 'permanentlylockedout':
+        return 'Biometric authentication is locked. Unlock it in your device settings, then try again.';
+      case 'passcodenotset':
+        return 'Set a device passcode before enabling biometric login.';
+      default:
+        return 'Device authentication could not be completed. Check your device security settings and try again.';
     }
   }
 }
