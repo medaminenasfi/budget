@@ -43,6 +43,10 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Authenticate with Face ID to access your budget.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a receipt to attach it to an expense.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a receipt photo to attach to an expense.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

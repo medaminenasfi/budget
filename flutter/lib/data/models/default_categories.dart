@@ -18,6 +18,17 @@ const List<Map<String, dynamic>> kExpenseSubcategories = [
   {'name': 'Other', 'icon': 'category'},
 ];
 
+/// Travel breakdown categories (spec §6: Hotel, Tickets, Food, Activities).
+const List<String> kTravelSubcategories = [
+  'Hotel',
+  'Tickets',
+  'Food',
+  'Activities',
+  'Transport',
+  'Shopping',
+  'Other',
+];
+
 const List<Map<String, dynamic>> kIncomeSubcategories = [
   {'name': 'Salary', 'icon': 'work'},
   {'name': 'Freelance', 'icon': 'laptop'},

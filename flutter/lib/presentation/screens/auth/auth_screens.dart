@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/models/default_categories.dart';
-import '../data/repositories/auth_repository.dart';
-import '../logic/budget_providers.dart';
+import '../../../core/l10n.dart';
+import '../../../data/models/default_categories.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../logic/budget_providers.dart';
 
 // ---------------------------------------------------------------------------
 // Onboarding — multi-step first-launch flow
@@ -45,15 +46,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _nextPage() {
     if (_page == 0) {
       if (_nameCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Please enter your name.');
+        setState(() => _error = context.l10n.enterName);
         return;
       }
       if (!_emailCtrl.text.contains('@')) {
-        setState(() => _error = 'Please enter a valid email.');
+        setState(() => _error = context.l10n.enterValidEmail);
         return;
       }
       if (_passwordCtrl.text.length < 6) {
-        setState(() => _error = 'Password must be at least 6 characters.');
+        setState(() => _error = context.l10n.passwordTooShort);
         return;
       }
     }
@@ -82,7 +83,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (profile == null) {
       setState(() {
         _loading = false;
-        _error = 'This email is already registered. Please log in.';
+        _error = context.l10n.emailRegistered;
       });
       return;
     }
@@ -118,7 +119,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       if (profile == null) {
-        setState(() => _error = 'Google Sign-In was cancelled.');
+        setState(() => _error = context.l10n.googleCancelled);
         return;
       }
       ref.read(currentUserProvider.notifier).state = profile;
@@ -133,7 +134,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Google Sign-In failed: $e';
+        _error = context.l10n.googleFailed('$e');
       });
     }
   }
@@ -210,24 +211,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 color: Colors.white, size: 36),
           ),
           const SizedBox(height: 24),
-          Text('Welcome to\nSmart Budget',
+          Text(context.l10n.welcomeTo,
               style: theme.textTheme.headlineMedium
                   ?.copyWith(fontWeight: FontWeight.w800, height: 1.2)),
           const SizedBox(height: 8),
-          Text('Create your account to get started.',
+          Text(context.l10n.createAccountToStart,
               style: theme.textTheme.bodyLarge
                   ?.copyWith(color: subtleTextColor(context))),
           const SizedBox(height: 32),
           _field(
             controller: _nameCtrl,
-            label: 'Your name',
+            label: context.l10n.yourName,
             icon: Icons.person_outline,
             capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 16),
           _field(
             controller: _emailCtrl,
-            label: 'Email address',
+            label: context.l10n.emailAddress,
             icon: Icons.email_outlined,
             keyboard: TextInputType.emailAddress,
           ),
@@ -236,7 +237,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             controller: _passwordCtrl,
             obscureText: _obscurePassword,
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: context.l10n.password,
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
                 icon: Icon(
@@ -285,8 +286,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12))),
-              child: const Text('Continue',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              child: Text(context.l10n.continueLabel,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
           const SizedBox(height: 16),
@@ -296,7 +297,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child:
-                    Text('or', style: TextStyle(color: subtleTextColor(context))),
+                    Text(context.l10n.or, style: TextStyle(color: subtleTextColor(context))),
               ),
               const Expanded(child: Divider()),
             ],
@@ -314,8 +315,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 backgroundColor: surfaceCardColor(context),
               ),
               icon: const GoogleGIcon(),
-              label: const Text('Continue with Google',
-                  style: TextStyle(fontWeight: FontWeight.w500)),
+              label: Text(context.l10n.continueWithGoogle,
+                  style: const TextStyle(fontWeight: FontWeight.w500)),
             ),
           ),
           const SizedBox(height: 20),
@@ -324,7 +325,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPressed: () => Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
               ),
-              child: const Text('Already have an account? Sign in'),
+              child: Text(context.l10n.haveAccountSignIn),
             ),
           ),
         ],
@@ -339,19 +340,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          Text('Almost done!',
+          Text(context.l10n.almostDone,
               style: theme.textTheme.headlineMedium
                   ?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Text('Set your region and preferred currency.',
+          Text(context.l10n.regionAndCurrencyPrompt,
               style: theme.textTheme.bodyLarge
                   ?.copyWith(color: subtleTextColor(context))),
           const SizedBox(height: 32),
           // Region
           DropdownButtonFormField<String>(
-            value: _region,
+            initialValue: _region,
             decoration: InputDecoration(
-              labelText: 'Region / Country',
+              labelText: context.l10n.regionCountry,
               prefixIcon: const Icon(Icons.public_outlined),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -366,9 +367,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 20),
           // Currency
           DropdownButtonFormField<String>(
-            value: _currency,
+            initialValue: _currency,
             decoration: InputDecoration(
-              labelText: 'Preferred currency',
+              labelText: context.l10n.preferredCurrency,
               prefixIcon: const Icon(Icons.attach_money_outlined),
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -415,8 +416,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       height: 22,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white))
-                  : const Text('Create Account',
-                      style: TextStyle(
+                  : Text(context.l10n.createAccount,
+                      style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
@@ -433,7 +434,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       setState(() => _page--);
                     },
               icon: const Icon(Icons.arrow_back, size: 16),
-              label: const Text('Back'),
+              label: Text(context.l10n.back),
             ),
           ),
         ],
@@ -481,27 +482,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscure = true;
   bool _loading = false;
   String? _error;
-  bool _autoBiometricTried = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _tryAutoBiometric();
-    });
-  }
-
-  Future<void> _tryAutoBiometric() async {
-    if (_autoBiometricTried) return;
-    _autoBiometricTried = true;
-    final available =
-        await ref.read(biometricRepositoryProvider).isAvailable();
-    final enabled =
-        await ref.read(settingsRepositoryProvider).isBiometricEnabled();
-    if (available && enabled && mounted) {
-      await _loginBiometric();
-    }
-  }
 
   @override
   void dispose() {
@@ -512,7 +492,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (_emailCtrl.text.trim().isEmpty || _passwordCtrl.text.isEmpty) {
-      setState(() => _error = 'Please fill in all fields.');
+      setState(() => _error = context.l10n.fillAllFields);
       return;
     }
     setState(() {
@@ -527,30 +507,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
     setState(() => _loading = false);
     if (profile == null) {
-      setState(() => _error = 'Incorrect email or password.');
+      setState(() => _error = context.l10n.incorrectCredentials);
       return;
     }
     ref.read(currentUserProvider.notifier).state = profile;
     _goHome();
-  }
-
-  Future<void> _loginBiometric() async {
-    final repo = ref.read(biometricRepositoryProvider);
-    final enabled =
-        await ref.read(settingsRepositoryProvider).isBiometricEnabled();
-    if (!enabled) return;
-    final result = await repo.authenticate();
-    if (!mounted) return;
-    if (result.isAuthenticated) {
-      final profile =
-          await ref.read(settingsRepositoryProvider).getProfile();
-      if (profile != null) {
-        ref.read(currentUserProvider.notifier).state = profile;
-        _goHome();
-      }
-    } else {
-      setState(() => _error = result.message);
-    }
   }
 
   Future<void> _googleLogin() async {
@@ -564,7 +525,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       if (profile == null) {
-        setState(() => _error = 'Google Sign-In was cancelled.');
+        setState(() => _error = context.l10n.googleCancelled);
         return;
       }
       ref.read(currentUserProvider.notifier).state = profile;
@@ -579,7 +540,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Google Sign-In failed: $e';
+        _error = context.l10n.googleFailed('$e');
       });
     }
   }
@@ -591,8 +552,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final biometricAsync = ref.watch(biometricAvailableProvider);
-    final biometricEnabled = ref.watch(biometricEnabledProvider);
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -623,11 +582,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 28),
-                Text('Welcome back',
+                Text(context.l10n.welcomeBack,
                     style: theme.textTheme.headlineMedium
                         ?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text('Sign in to your budget',
+                Text(context.l10n.signInToYourBudget,
                     style: theme.textTheme.bodyLarge
                         ?.copyWith(color: subtleTextColor(context))),
                 const SizedBox(height: 32),
@@ -635,7 +594,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    labelText: 'Email',
+                    labelText: context.l10n.email,
                     prefixIcon: const Icon(Icons.email_outlined),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -648,7 +607,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _passwordCtrl,
                   obscureText: _obscure,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: context.l10n.password,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -704,53 +663,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             height: 22,
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
-                        : const Text('Sign In',
-                            style: TextStyle(
+                        : Text(context.l10n.signIn,
+                            style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600)),
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Biometric button
-                biometricAsync.when(
-                  data: (available) {
-                    if (available && biometricEnabled) {
-                      return SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: OutlinedButton.icon(
-                          onPressed: _loginBiometric,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: theme.colorScheme.primary,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            side: BorderSide(
-                                color: theme.colorScheme.primary
-                                    .withOpacity(0.45)),
-                            backgroundColor: theme.colorScheme.primary
-                                .withOpacity(0.08),
-                          ),
-                          icon: Icon(Icons.fingerprint,
-                              size: 24,
-                              color: theme.colorScheme.primary),
-                          label: const Text('Use Biometrics',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600)),
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
-                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('or',
+                      child: Text(context.l10n.or,
                           style: TextStyle(color: subtleTextColor(context))),
                     ),
                     const Expanded(child: Divider()),
@@ -769,8 +695,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       backgroundColor: surfaceCardColor(context),
                     ),
                     icon: const GoogleGIcon(),
-                    label: const Text('Continue with Google',
-                        style: TextStyle(fontWeight: FontWeight.w500)),
+                    label: Text(context.l10n.continueWithGoogle,
+                        style: const TextStyle(fontWeight: FontWeight.w500)),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -780,8 +706,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       MaterialPageRoute(
                           builder: (_) => const OnboardingScreen()),
                     ),
-                    child:
-                        const Text("Don't have an account? Sign up"),
+                    child: Text(context.l10n.noAccountSignUp),
                   ),
                 ),
               ],
@@ -810,12 +735,15 @@ class BiometricSetupScreen extends ConsumerWidget {
 
     Future<void> enable() async {
       final biometricRepo = ref.read(biometricRepositoryProvider);
-      final result = await biometricRepo.authenticate();
+      final result = await biometricRepo.authenticate(
+          localizedReason: context.l10n.authReason);
       if (result.isAuthenticated) {
         await ref.read(biometricEnabledProvider.notifier).setEnabled(true);
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message ?? 'Authentication was cancelled.')),
+          SnackBar(
+              content: Text(
+                  biometricFailureMessage(context.l10n, result.failure))),
         );
         return;
       }
@@ -842,7 +770,7 @@ class BiometricSetupScreen extends ConsumerWidget {
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.1),
+                  color: theme.colorScheme.primary.withAlpha(26),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.fingerprint,
@@ -850,14 +778,14 @@ class BiometricSetupScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 32),
               Text(
-                'Enable Biometric Login?',
+                context.l10n.enableBiometricLogin,
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
-                'Use Face ID, Touch ID, or fingerprint to quickly access your budget without typing your password.',
+                context.l10n.biometricSetupBody,
                 style: theme.textTheme.bodyLarge
                     ?.copyWith(
                         color: subtleTextColor(context), height: 1.5),
@@ -870,8 +798,8 @@ class BiometricSetupScreen extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: enable,
                   icon: const Icon(Icons.fingerprint),
-                  label: const Text('Enable Biometrics',
-                      style: TextStyle(
+                  label: Text(context.l10n.enableBiometrics,
+                      style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600)),
                   style: FilledButton.styleFrom(
                       shape: RoundedRectangleBorder(
@@ -881,7 +809,7 @@ class BiometricSetupScreen extends ConsumerWidget {
               const SizedBox(height: 14),
               TextButton(
                 onPressed: skip,
-                child: Text('Skip for now',
+                child: Text(context.l10n.skipForNow,
                     style: TextStyle(color: subtleTextColor(context))),
               ),
             ],

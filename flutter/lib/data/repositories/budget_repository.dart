@@ -2,7 +2,10 @@ import 'package:drift/drift.dart';
 
 import '../local/database.dart';
 
-int fundedAmount(String? notes, {required int targetMinor, required bool completed}) {
+/// Funded amount of a savings goal / special purchase, stored as `saved:N`
+/// (goal-currency minor units) in the item's notes.
+int fundedAmount(String? notes,
+    {required int targetMinor, required bool completed}) {
   final match = RegExp(r'saved:(\d+)').firstMatch(notes ?? '');
   if (match != null) {
     final saved = int.tryParse(match.group(1)!) ?? 0;
@@ -12,6 +15,24 @@ int fundedAmount(String? notes, {required int targetMinor, required bool complet
 }
 
 String writeFundedAmount(int savedMinor) => 'saved:$savedMinor';
+
+/// Converts an amount in [currency] minor units into TND millimes.
+/// [rate] is "1 unit of currency = rate TND". Non-TND currencies use cents.
+int convertToTndMinor(int amountMinor, String currency, double rate) {
+  if (currency == 'TND') return amountMinor;
+  return (amountMinor * rate * 10).round();
+}
+
+/// Inverse of [convertToTndMinor]: TND millimes into [currency] minor units.
+int convertFromTndMinor(int tndMinor, String currency, double rate) {
+  if (currency == 'TND') return tndMinor;
+  if (rate <= 0) return 0;
+  return (tndMinor / rate / 10).round();
+}
+
+/// Week-of-month bucket (0-based) for the weekly bar chart: days 1-7 → 0,
+/// 8-14 → 1, 15-21 → 2, 22-28 → 3, 29+ → 4.
+int weekOfMonthIndex(DateTime date) => ((date.day - 1) ~/ 7).clamp(0, 4);
 
 class CategorySummary {
   const CategorySummary({
@@ -34,11 +55,22 @@ class TrendPoint {
   final Map<String, int> totals;
 }
 
+/// A spending budget that reached the warning threshold.
+///
+/// [key] identifies the budget for de-duplicating notifications
+/// (`monthly:2026-12` or `trip:5`). [tripName] is null for the monthly budget.
 class BudgetAlert {
-  const BudgetAlert({required this.categoryName, required this.percentUsed});
+  const BudgetAlert({
+    required this.key,
+    required this.percentUsed,
+    this.tripName,
+  });
 
-  final String categoryName;
+  final String key;
   final int percentUsed;
+  final String? tripName;
+
+  bool get isMonthly => tripName == null;
 }
 
 class TripProgress {
@@ -60,6 +92,10 @@ class BudgetRepository {
 
   final AppDatabase database;
 
+  // ---------------------------------------------------------------------------
+  // Dashboard
+  // ---------------------------------------------------------------------------
+
   Future<List<CategorySummary>> dashboardSummaries(DateTime period) async {
     final categoryRows = await (database.select(database.categories)
           ..orderBy([(category) => OrderingTerm.asc(category.id)]))
@@ -72,6 +108,7 @@ class BudgetRepository {
     final summaries = <CategorySummary>[];
 
     for (final category in allCategories) {
+      if (category.type == 'debt') continue; // shown as the debt badge
       if (category.type == 'special' || category.type == 'savings') {
         final items = await (database.select(database.budgetTransactions)
               ..where((t) => t.categoryId.equals(category.id)))
@@ -105,22 +142,16 @@ class BudgetRepository {
                 budget.periodMonth.equals(period.month) &
                 budget.periodYear.equals(period.year)))
           .get();
-      final transactionsQuery = database.select(database.budgetTransactions);
-      if (category.type == 'savings') {
-        transactionsQuery.where(
-          (transaction) => transaction.categoryId.equals(category.id),
-        );
-      } else {
-        transactionsQuery.where(
-          (transaction) =>
-              transaction.categoryId.equals(category.id) &
-              transaction.date.isBetweenValues(
-                DateTime(period.year, period.month),
-                DateTime(period.year, period.month + 1),
-              ),
-        );
-      }
-      final transactions = await transactionsQuery.get();
+      final transactions = await (database.select(database.budgetTransactions)
+            ..where(
+              (transaction) =>
+                  transaction.categoryId.equals(category.id) &
+                  transaction.date.isBetweenValues(
+                    DateTime(period.year, period.month),
+                    DateTime(period.year, period.month + 1),
+                  ),
+            ))
+          .get();
       summaries.add(CategorySummary(
         category: category,
         budgetMinor: budgetRows.isEmpty
@@ -129,68 +160,112 @@ class BudgetRepository {
                 0,
                 (total, budget) => total + budget.amountMinor,
               ),
-        spentMinor: transactions
-            .where((transaction) =>
-                category.type != 'special' || transaction.isPurchased)
-            .fold(
-                0,
-                (total, transaction) =>
-                    total + transaction.convertedAmountMinor),
+        spentMinor: transactions.fold(
+            0, (total, transaction) => total + transaction.convertedAmountMinor),
       ));
     }
     return summaries;
   }
 
-  Future<List<BudgetAlert>> budgetAlerts(DateTime period) async {
-    final summaries = await dashboardSummaries(period);
-    return summaries
-        .where((summary) =>
-            summary.budgetMinor != null &&
-            summary.budgetMinor! > 0 &&
-            summary.spentMinor * 100 >= summary.budgetMinor! * 80)
-        .map((summary) => BudgetAlert(
-              categoryName: summary.category.name,
-              percentUsed:
-                  (summary.spentMinor * 100 / summary.budgetMinor!).round(),
-            ))
-        .toList();
-  }
-
-  Future<List<BudgetTransaction>> monthlyExpenses(DateTime period) {
-    return _monthlyExpenses(period);
-  }
-
-  Future<List<BudgetTransaction>> monthlyExpensesByMonth(DateTime period) {
-    return _monthlyExpenses(period);
+  /// Spending budgets at or above [warnPercent]: this month's Monthly
+  /// Expenses budget and every trip budget.
+  Future<List<BudgetAlert>> budgetAlerts(DateTime period,
+      {int warnPercent = 80}) async {
+    final alerts = <BudgetAlert>[];
+    final monthly = await _category('monthly');
+    final budgetRows = await (database.select(database.budgets)
+          ..where((budget) =>
+              budget.categoryId.equals(monthly.id) &
+              budget.periodMonth.equals(period.month) &
+              budget.periodYear.equals(period.year)))
+        .get();
+    final monthlyBudget =
+        budgetRows.fold<int>(0, (total, budget) => total + budget.amountMinor);
+    if (monthlyBudget > 0) {
+      final spent = (await _monthlyExpenses(period))
+          .fold<int>(0, (sum, item) => sum + item.convertedAmountMinor);
+      final percent = (spent * 100 / monthlyBudget).round();
+      if (percent >= warnPercent) {
+        alerts.add(BudgetAlert(
+          key: 'monthly:${period.year}-${period.month}',
+          percentUsed: percent,
+        ));
+      }
+    }
+    for (final trip in await tripsWithProgress()) {
+      if (trip.budgetMinor <= 0) continue;
+      final percent = (trip.spentMinor * 100 / trip.budgetMinor).round();
+      if (percent >= warnPercent) {
+        alerts.add(BudgetAlert(
+          key: 'trip:${trip.trip.id}',
+          percentUsed: percent,
+          tripName: trip.trip.destination,
+        ));
+      }
+    }
+    return alerts;
   }
 
   Future<List<TrendPoint>> sixMonthTrend(DateTime endMonth) async {
     final categories = await database.select(database.categories).get();
     final startMonth = DateTime(endMonth.year, endMonth.month - 5);
+    final end = DateTime(endMonth.year, endMonth.month + 1);
     final transactions = await (database.select(database.budgetTransactions)
-          ..where((transaction) => transaction.date.isBetweenValues(
-                startMonth,
-                DateTime(endMonth.year, endMonth.month + 1),
-              )))
+          ..where((transaction) =>
+              transaction.date.isBetweenValues(startMonth, end)))
         .get();
+    final savingsLog = await (database.select(database.contributions)
+          ..where((item) => item.date.isBetweenValues(startMonth, end)))
+        .get();
+    final typeById = {for (final c in categories) c.id: c.type};
+    final goalTypes = <int, String>{};
+    if (savingsLog.isNotEmpty) {
+      final goals = await (database.select(database.budgetTransactions)
+            ..where((item) =>
+                item.id.isIn(savingsLog.map((entry) => entry.goalId).toSet())))
+          .get();
+      for (final goal in goals) {
+        goalTypes[goal.id] = typeById[goal.categoryId] ?? '';
+      }
+    }
+
     final points = <TrendPoint>[];
     for (var offset = 0; offset < 6; offset++) {
       final month = DateTime(startMonth.year, startMonth.month + offset);
-      final totals = <String, int>{};
-      for (final category in categories) {
-        final total = transactions
-            .where((transaction) =>
-                transaction.categoryId == category.id &&
-                transaction.date.year == month.year &&
-                transaction.date.month == month.month &&
-                (category.type != 'special' || transaction.isPurchased))
-            .fold<int>(0,
-                (sum, transaction) => sum + transaction.convertedAmountMinor);
-        totals[category.type] = total;
+      bool inMonth(DateTime date) =>
+          date.year == month.year && date.month == month.month;
+      final totals = <String, int>{
+        'monthly': 0,
+        'special': 0,
+        'travel': 0,
+        'savings': 0,
+      };
+      for (final transaction in transactions) {
+        final type = typeById[transaction.categoryId];
+        if (!inMonth(transaction.date)) continue;
+        if (type == 'monthly' || type == 'travel') {
+          totals[type!] = totals[type]! + transaction.convertedAmountMinor;
+        }
+      }
+      // Savings and special purchases trend by money actually put in.
+      for (final entry in savingsLog) {
+        final type = goalTypes[entry.goalId];
+        if (!inMonth(entry.date)) continue;
+        if (type == 'savings' || type == 'special') {
+          totals[type!] = totals[type]! + entry.convertedAmountMinor;
+        }
       }
       points.add(TrendPoint(month: month, totals: totals));
     }
     return points;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Monthly expenses
+  // ---------------------------------------------------------------------------
+
+  Future<List<BudgetTransaction>> monthlyExpenses(DateTime period) {
+    return _monthlyExpenses(period);
   }
 
   Future<List<BudgetTransaction>> _monthlyExpenses(DateTime period) async {
@@ -254,6 +329,19 @@ class BudgetRepository {
     }
   }
 
+  /// The monthly budget (TND millimes) for [period], or null when unset.
+  Future<int?> monthlyBudget(DateTime period) async {
+    final category = await _category('monthly');
+    final rows = await (database.select(database.budgets)
+          ..where((budget) =>
+              budget.categoryId.equals(category.id) &
+              budget.periodMonth.equals(period.month) &
+              budget.periodYear.equals(period.year)))
+        .get();
+    if (rows.isEmpty) return null;
+    return rows.fold<int>(0, (total, budget) => total + budget.amountMinor);
+  }
+
   Future<void> addMonthlyExpense({
     required String title,
     required String subcategory,
@@ -286,6 +374,7 @@ class BudgetRepository {
     required String subcategory,
     required int amountMinor,
     required String currency,
+    required DateTime date,
     String? receiptPhotoPath,
   }) async {
     final rate = await exchangeRate(currency);
@@ -300,6 +389,7 @@ class BudgetRepository {
         convertedAmountMinor:
             Value(convertToTndMinor(amountMinor, currency, rate)),
         exchangeRate: Value(rate),
+        date: Value(date),
         receiptPhotoPath: Value(receiptPhotoPath),
       ),
     );
@@ -321,6 +411,10 @@ class BudgetRepository {
     return rows.first;
   }
 
+  // ---------------------------------------------------------------------------
+  // Special purchases
+  // ---------------------------------------------------------------------------
+
   Future<List<BudgetTransaction>> specialPurchases() async {
     final category = await _category('special');
     return (database.select(database.budgetTransactions)
@@ -333,6 +427,7 @@ class BudgetRepository {
     required String title,
     required int amountMinor,
     required String currency,
+    String? receiptPhotoPath,
   }) async {
     final category = await _category('special');
     final rate = await exchangeRate(currency);
@@ -348,6 +443,7 @@ class BudgetRepository {
             isPurchased: const Value(false),
             notes: Value(writeFundedAmount(0)),
             date: DateTime.now(),
+            receiptPhotoPath: Value(receiptPhotoPath),
           ),
         );
   }
@@ -355,31 +451,47 @@ class BudgetRepository {
   Future<void> contributeToSpecialPurchase({
     required BudgetTransaction item,
     required int addMinor,
-  }) async {
-    final already = fundedAmount(
-      item.notes,
-      targetMinor: item.amountMinor,
-      completed: item.isPurchased,
-    );
-    final next = (already + addMinor).clamp(0, item.amountMinor).toInt();
-    final done = next == item.amountMinor;
+  }) =>
+      _contribute(item: item, addMinor: addMinor);
+
+  /// Marks a wishlist item as bought (fully funded) or back to not bought.
+  Future<void> setPurchased(BudgetTransaction item, bool purchased) async {
+    if (purchased) {
+      final already = fundedAmount(
+        item.notes,
+        targetMinor: item.amountMinor,
+        completed: item.isPurchased,
+      );
+      final missing = item.amountMinor - already;
+      if (missing > 0) {
+        await _contribute(item: item, addMinor: missing);
+      }
+    }
     await (database.update(database.budgetTransactions)
           ..where((transaction) => transaction.id.equals(item.id)))
-        .write(
-      BudgetTransactionsCompanion(
-        notes: Value(writeFundedAmount(next)),
-        isPurchased: Value(done),
-      ),
-    );
+        .write(BudgetTransactionsCompanion(isPurchased: Value(purchased)));
   }
 
-  Future<void> toggleSpecialPurchase(BudgetTransaction item) async {
-    await (database.update(database.budgetTransactions)
-          ..where((transaction) => transaction.id.equals(item.id)))
-        .write(
-      BudgetTransactionsCompanion(isPurchased: Value(!item.isPurchased)),
-    );
-  }
+  Future<void> updateSpecialPurchase({
+    required int id,
+    required String title,
+    required int amountMinor,
+    required String currency,
+    String? receiptPhotoPath,
+  }) =>
+      _updateGoal(
+        id: id,
+        title: title,
+        amountMinor: amountMinor,
+        currency: currency,
+        receiptPhotoPath: Value(receiptPhotoPath),
+      );
+
+  Future<void> deleteSpecialPurchase(int id) => _deleteGoal(id);
+
+  // ---------------------------------------------------------------------------
+  // Travel
+  // ---------------------------------------------------------------------------
 
   Future<List<Trip>> trips() {
     return (database.select(database.trips)
@@ -435,44 +547,6 @@ class BudgetRepository {
         );
   }
 
-  Future<void> updateSpecialPurchase({
-    required int id,
-    required String title,
-    required int amountMinor,
-    required String currency,
-  }) async {
-    final existing = await (database.select(database.budgetTransactions)
-          ..where((item) => item.id.equals(id))
-          ..limit(1))
-        .getSingle();
-    final funded = fundedAmount(
-      existing.notes,
-      targetMinor: amountMinor,
-      completed: existing.isPurchased,
-    );
-    final rate = await exchangeRate(currency);
-    await (database.update(database.budgetTransactions)
-          ..where((item) => item.id.equals(id)))
-        .write(
-      BudgetTransactionsCompanion(
-        title: Value(title),
-        amountMinor: Value(amountMinor),
-        currency: Value(currency),
-        convertedAmountMinor:
-            Value(convertToTndMinor(amountMinor, currency, rate)),
-        exchangeRate: Value(rate),
-        notes: Value(writeFundedAmount(funded)),
-        isPurchased: Value(funded == amountMinor),
-      ),
-    );
-  }
-
-  Future<void> deleteSpecialPurchase(int id) {
-    return (database.delete(database.budgetTransactions)
-          ..where((item) => item.id.equals(id)))
-        .go();
-  }
-
   Future<List<BudgetTransaction>> travelExpenses(int tripId) {
     return (database.select(database.budgetTransactions)
           ..where((item) => item.tripId.equals(tripId))
@@ -486,6 +560,8 @@ class BudgetRepository {
     required String subcategory,
     required int amountMinor,
     required String currency,
+    DateTime? date,
+    String? receiptPhotoPath,
   }) async {
     final category = await _category('travel');
     final rate = await exchangeRate(currency);
@@ -500,7 +576,8 @@ class BudgetRepository {
             convertedAmountMinor:
                 convertToTndMinor(amountMinor, currency, rate),
             exchangeRate: Value(rate),
-            date: DateTime.now(),
+            date: date ?? DateTime.now(),
+            receiptPhotoPath: Value(receiptPhotoPath),
           ),
         );
   }
@@ -511,6 +588,8 @@ class BudgetRepository {
     required String subcategory,
     required int amountMinor,
     required String currency,
+    DateTime? date,
+    String? receiptPhotoPath,
   }) async {
     final rate = await exchangeRate(currency);
     await (database.update(database.budgetTransactions)
@@ -524,6 +603,8 @@ class BudgetRepository {
         convertedAmountMinor:
             Value(convertToTndMinor(amountMinor, currency, rate)),
         exchangeRate: Value(rate),
+        date: date == null ? const Value.absent() : Value(date),
+        receiptPhotoPath: Value(receiptPhotoPath),
       ),
     );
   }
@@ -574,6 +655,10 @@ class BudgetRepository {
       ),
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Savings
+  // ---------------------------------------------------------------------------
 
   Future<CategorySummary> savingsSummary() async {
     final category = await _category('savings');
@@ -631,37 +716,82 @@ class BudgetRepository {
   Future<void> contributeToSaving({
     required BudgetTransaction item,
     required int addMinor,
-  }) async {
-    final already = fundedAmount(
-      item.notes,
-      targetMinor: item.amountMinor,
-      completed: item.isPurchased,
-    );
-    final next = (already + addMinor).clamp(0, item.amountMinor).toInt();
-    final done = next == item.amountMinor;
-    await (database.update(database.budgetTransactions)
-          ..where((transaction) => transaction.id.equals(item.id)))
-        .write(
-      BudgetTransactionsCompanion(
-        notes: Value(writeFundedAmount(next)),
-        isPurchased: Value(done),
-      ),
-    );
-  }
-
-  Future<void> addSaving(int amountMinor, {required String currency}) async {
-    await addSavingGoal(
-      title: 'Saving',
-      amountMinor: amountMinor,
-      currency: currency,
-    );
-  }
+  }) =>
+      _contribute(item: item, addMinor: addMinor);
 
   Future<void> updateSaving({
     required int id,
     required String title,
     required int amountMinor,
     required String currency,
+  }) =>
+      _updateGoal(
+        id: id,
+        title: title,
+        amountMinor: amountMinor,
+        currency: currency,
+      );
+
+  Future<void> deleteSaving(int id) => _deleteGoal(id);
+
+  /// The saving log of a goal or special purchase, newest first.
+  Future<List<Contribution>> contributions(int goalId) {
+    return (database.select(database.contributions)
+          ..where((entry) => entry.goalId.equals(goalId))
+          ..orderBy([(entry) => OrderingTerm.desc(entry.date)]))
+        .get();
+  }
+
+  /// Adds money to a goal (savings goal or special purchase), logs it, and
+  /// marks the goal complete once fully funded. Returns the amount added.
+  Future<int> _contribute({
+    required BudgetTransaction item,
+    required int addMinor,
+    int? recurringRuleId,
+    DateTime? date,
+  }) async {
+    return database.transaction(() async {
+      final fresh = await (database.select(database.budgetTransactions)
+            ..where((transaction) => transaction.id.equals(item.id)))
+          .getSingleOrNull();
+      if (fresh == null) return 0;
+      final already = fundedAmount(
+        fresh.notes,
+        targetMinor: fresh.amountMinor,
+        completed: fresh.isPurchased,
+      );
+      final next = (already + addMinor).clamp(0, fresh.amountMinor).toInt();
+      final added = next - already;
+      await (database.update(database.budgetTransactions)
+            ..where((transaction) => transaction.id.equals(fresh.id)))
+          .write(
+        BudgetTransactionsCompanion(
+          notes: Value(writeFundedAmount(next)),
+          isPurchased: Value(next == fresh.amountMinor),
+        ),
+      );
+      if (added > 0) {
+        await database.into(database.contributions).insert(
+              ContributionsCompanion.insert(
+                goalId: fresh.id,
+                amountMinor: added,
+                convertedAmountMinor: convertToTndMinor(
+                    added, fresh.currency, fresh.exchangeRate),
+                date: date ?? DateTime.now(),
+                recurringRuleId: Value(recurringRuleId),
+              ),
+            );
+      }
+      return added;
+    });
+  }
+
+  Future<void> _updateGoal({
+    required int id,
+    required String title,
+    required int amountMinor,
+    required String currency,
+    Value<String?> receiptPhotoPath = const Value.absent(),
   }) async {
     final existing = await (database.select(database.budgetTransactions)
           ..where((item) => item.id.equals(id))
@@ -685,15 +815,26 @@ class BudgetRepository {
         exchangeRate: Value(rate),
         notes: Value(writeFundedAmount(funded)),
         isPurchased: Value(funded == amountMinor),
+        receiptPhotoPath: receiptPhotoPath,
       ),
     );
   }
 
-  Future<void> deleteSaving(int id) {
-    return (database.delete(database.budgetTransactions)
+  Future<void> _deleteGoal(int id) async {
+    await (database.delete(database.contributions)
+          ..where((entry) => entry.goalId.equals(id)))
+        .go();
+    await (database.update(database.recurringRules)
+          ..where((rule) => rule.savingsGoalId.equals(id)))
+        .write(const RecurringRulesCompanion(active: Value(false)));
+    await (database.delete(database.budgetTransactions)
           ..where((item) => item.id.equals(id)))
         .go();
   }
+
+  // ---------------------------------------------------------------------------
+  // Debts
+  // ---------------------------------------------------------------------------
 
   Future<List<Debt>> debts({bool settled = false}) {
     return (database.select(database.debts)
@@ -716,6 +857,7 @@ class BudgetRepository {
             personName: personName,
             direction: direction,
             amountMinor: amountMinor,
+            originalAmountMinor: Value(amountMinor),
             currency: Value(currency),
             convertedAmountMinor: convertToTndMinor(
               amountMinor,
@@ -730,30 +872,48 @@ class BudgetRepository {
         );
   }
 
+  /// Records a payment. When [recordAsExpenseTitle] is given and the debt is
+  /// one I owe, the payment is also added to Monthly Expenses so it counts
+  /// against this month's budget (spec §7).
   Future<void> payDebt({
     required Debt debt,
     required int payMinor,
+    String? recordAsExpenseTitle,
   }) async {
-    final remaining = debt.amountMinor - payMinor;
+    final paid = payMinor.clamp(0, debt.amountMinor).toInt();
+    final remaining = debt.amountMinor - paid;
     if (remaining <= 0) {
-      await (database.update(database.debts)..where((d) => d.id.equals(debt.id)))
+      await (database.update(database.debts)
+            ..where((d) => d.id.equals(debt.id)))
           .write(const DebtsCompanion(
         amountMinor: Value(0),
         convertedAmountMinor: Value(0),
         settled: Value(true),
       ));
-      return;
-    }
-    final rate = await exchangeRate(debt.currency);
-    await (database.update(database.debts)..where((d) => d.id.equals(debt.id)))
-        .write(
-      DebtsCompanion(
-        amountMinor: Value(remaining),
-        convertedAmountMinor: Value(
-          convertToTndMinor(remaining, debt.currency, rate),
+    } else {
+      final rate = await exchangeRate(debt.currency);
+      await (database.update(database.debts)
+            ..where((d) => d.id.equals(debt.id)))
+          .write(
+        DebtsCompanion(
+          amountMinor: Value(remaining),
+          convertedAmountMinor: Value(
+            convertToTndMinor(remaining, debt.currency, rate),
+          ),
         ),
-      ),
-    );
+      );
+    }
+    if (recordAsExpenseTitle != null &&
+        debt.direction == 'i_owe' &&
+        paid > 0) {
+      await addMonthlyExpense(
+        title: recordAsExpenseTitle,
+        subcategory: 'Other',
+        amountMinor: paid,
+        currency: debt.currency,
+        date: DateTime.now(),
+      );
+    }
   }
 
   Future<void> settleDebt(int id) async {
@@ -771,10 +931,15 @@ class BudgetRepository {
         .go();
   }
 
+  // ---------------------------------------------------------------------------
+  // Exchange rates
+  // ---------------------------------------------------------------------------
+
   Future<List<ExchangeRate>> exchangeRates() {
     return database.select(database.exchangeRates).get();
   }
 
+  /// "1 [currency] = rate TND". Falls back to 1 when no rate is stored.
   Future<double> exchangeRate(String currency) async {
     if (currency == 'TND') return 1;
     final rows = await (database.select(database.exchangeRates)
@@ -808,10 +973,9 @@ class BudgetRepository {
     }
   }
 
-  int convertToTndMinor(int amountMinor, String currency, double rate) {
-    if (currency == 'TND') return amountMinor;
-    return (amountMinor * rate * 10).round();
-  }
+  // ---------------------------------------------------------------------------
+  // Recurring rules (subscriptions, rent, auto-save)
+  // ---------------------------------------------------------------------------
 
   Future<List<RecurringRule>> recurringRules({bool activeOnly = true}) {
     final query = database.select(database.recurringRules);
@@ -834,6 +998,8 @@ class BudgetRepository {
         .write(RecurringRulesCompanion(active: Value(active)));
   }
 
+  /// Adds a recurring rule. With [savingsGoalId] it is an auto-save rule that
+  /// funds that goal; otherwise it inserts an expense of [categoryType].
   Future<void> addRecurringRule({
     required String title,
     required String categoryType,
@@ -842,6 +1008,7 @@ class BudgetRepository {
     required String currency,
     required String frequency,
     required DateTime nextDueDate,
+    int? savingsGoalId,
   }) async {
     final category = await _category(categoryType);
     final rate = await exchangeRate(currency);
@@ -855,66 +1022,105 @@ class BudgetRepository {
             exchangeRate: Value(rate),
             frequency: frequency,
             nextDueDate: nextDueDate,
+            savingsGoalId: Value(savingsGoalId),
           ),
         );
   }
 
+  /// App-open check (spec §7): for every active rule whose due date has
+  /// passed, insert the expense (or fund the savings goal) for each missed
+  /// occurrence, then advance the due date. Returns how many were applied.
   Future<int> processDueRecurringRules(DateTime now) async {
     final rules = await (database.select(database.recurringRules)
           ..where((rule) =>
               rule.active.equals(true) &
               rule.nextDueDate.isSmallerOrEqualValue(now)))
         .get();
-    var inserted = 0;
+    var applied = 0;
     for (final rule in rules) {
       var dueDate = rule.nextDueDate;
       while (!dueDate.isAfter(now)) {
-        final occurrenceKey =
-            'recurring-rule:${rule.id}:${dueDate.microsecondsSinceEpoch}';
-        final didInsert = await database.transaction(() async {
-          final existing = await (database.select(database.budgetTransactions)
-                ..where((item) => item.notes.equals(occurrenceKey))
-                ..limit(1))
-              .get();
-          if (existing.isEmpty) {
-            final converted = convertToTndMinor(
-              rule.amountMinor,
-              rule.currency,
-              rule.exchangeRate,
-            );
-            await database.into(database.budgetTransactions).insert(
-                  BudgetTransactionsCompanion.insert(
-                    categoryId: rule.categoryId,
-                    title: rule.title,
-                    subcategory: Value(rule.subcategory),
-                    amountMinor: rule.amountMinor,
-                    currency: Value(rule.currency),
-                    convertedAmountMinor: converted,
-                    exchangeRate: Value(rule.exchangeRate),
-                    date: dueDate,
-                    isRecurring: const Value(true),
-                    notes: Value(occurrenceKey),
-                  ),
-                );
-          }
-          await (database.update(database.recurringRules)
-                ..where((item) => item.id.equals(rule.id)))
-              .write(RecurringRulesCompanion(
-            nextDueDate: Value(_advance(dueDate, rule.frequency)),
-          ));
-          return existing.isEmpty;
-        });
-        if (didInsert) inserted++;
-        dueDate = _advance(dueDate, rule.frequency);
+        final occurrence = dueDate;
+        final next = _advance(occurrence, rule.frequency);
+        final didApply = rule.savingsGoalId != null
+            ? await _applyAutoSave(rule, occurrence, next)
+            : await _applyRecurringExpense(rule, occurrence, next);
+        if (didApply) applied++;
+        dueDate = next;
       }
     }
-    return inserted;
+    return applied;
   }
 
-  Future<void> deactivateRecurringRule(int id) async {
-    await (database.update(database.recurringRules)
-          ..where((rule) => rule.id.equals(id)))
-        .write(const RecurringRulesCompanion(active: Value(false)));
+  Future<bool> _applyRecurringExpense(
+      RecurringRule rule, DateTime occurrence, DateTime next) {
+    return database.transaction(() async {
+      final existing = await (database.select(database.budgetTransactions)
+            ..where((item) =>
+                item.recurringRuleId.equals(rule.id) &
+                item.date.equals(occurrence))
+            ..limit(1))
+          .get();
+      if (existing.isEmpty) {
+        await database.into(database.budgetTransactions).insert(
+              BudgetTransactionsCompanion.insert(
+                categoryId: rule.categoryId,
+                title: rule.title,
+                subcategory: Value(rule.subcategory),
+                amountMinor: rule.amountMinor,
+                currency: Value(rule.currency),
+                convertedAmountMinor: convertToTndMinor(
+                    rule.amountMinor, rule.currency, rule.exchangeRate),
+                exchangeRate: Value(rule.exchangeRate),
+                date: occurrence,
+                isRecurring: const Value(true),
+                recurringRuleId: Value(rule.id),
+              ),
+            );
+      }
+      await _advanceRule(rule.id, next);
+      return existing.isEmpty;
+    });
+  }
+
+  Future<bool> _applyAutoSave(
+      RecurringRule rule, DateTime occurrence, DateTime next) async {
+    final goal = await (database.select(database.budgetTransactions)
+          ..where((item) => item.id.equals(rule.savingsGoalId!)))
+        .getSingleOrNull();
+    if (goal == null) {
+      await setRecurringRuleActive(rule.id, false);
+      await _advanceRule(rule.id, next);
+      return false;
+    }
+    final already = await (database.select(database.contributions)
+          ..where((entry) =>
+              entry.recurringRuleId.equals(rule.id) &
+              entry.date.equals(occurrence))
+          ..limit(1))
+        .get();
+    var added = 0;
+    if (already.isEmpty) {
+      // Rule amount → TND → goal currency, using the locked-in rates.
+      final inTnd =
+          convertToTndMinor(rule.amountMinor, rule.currency, rule.exchangeRate);
+      final inGoalCurrency =
+          convertFromTndMinor(inTnd, goal.currency, goal.exchangeRate);
+      added = await _contribute(
+        item: goal,
+        addMinor: inGoalCurrency,
+        recurringRuleId: rule.id,
+        date: occurrence,
+      );
+    }
+    await _advanceRule(rule.id, next);
+    return added > 0;
+  }
+
+  Future<void> _advanceRule(int ruleId, DateTime next) {
+    return (database.update(database.recurringRules)
+          ..where((item) => item.id.equals(ruleId)))
+        .write(RecurringRulesCompanion(nextDueDate: Value(next)));
   }
 
   DateTime _advance(DateTime date, String frequency) {
@@ -922,9 +1128,24 @@ class BudgetRepository {
       case 'weekly':
         return date.add(const Duration(days: 7));
       case 'yearly':
-        return DateTime(date.year + 1, date.month, date.day);
+        return addMonthsClamped(date, 12);
       default:
-        return DateTime(date.year, date.month + 1, date.day);
+        return addMonthsClamped(date, 1);
     }
   }
+}
+
+/// Adds [months] keeping the day inside the target month
+/// (Jan 31 + 1 month → Feb 28/29, not Mar 3).
+DateTime addMonthsClamped(DateTime date, int months) {
+  final first = DateTime(date.year, date.month + months);
+  final lastDay = DateTime(first.year, first.month + 1, 0).day;
+  return DateTime(
+    first.year,
+    first.month,
+    date.day > lastDay ? lastDay : date.day,
+    date.hour,
+    date.minute,
+    date.second,
+  );
 }

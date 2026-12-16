@@ -54,8 +54,21 @@ class BudgetTransactions extends Table {
   DateTimeColumn get date => dateTime()();
   BoolColumn get isPurchased => boolean().withDefault(const Constant(false))();
   BoolColumn get isRecurring => boolean().withDefault(const Constant(false))();
+  IntColumn get recurringRuleId =>
+      integer().nullable().references(RecurringRules, #id)();
   TextColumn get receiptPhotoPath => text().nullable()();
   TextColumn get notes => text().nullable()();
+}
+
+/// Money added to a savings goal or a special purchase (the saving log).
+/// [amountMinor] is in the goal's own currency; [convertedAmountMinor] in TND.
+class Contributions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get goalId => integer().references(BudgetTransactions, #id)();
+  IntColumn get amountMinor => integer()();
+  IntColumn get convertedAmountMinor => integer()();
+  DateTimeColumn get date => dateTime()();
+  IntColumn get recurringRuleId => integer().nullable()();
 }
 
 class ExchangeRates extends Table {
@@ -71,6 +84,7 @@ class Debts extends Table {
   TextColumn get personName => text()();
   TextColumn get direction => text()();
   IntColumn get amountMinor => integer()();
+  IntColumn get originalAmountMinor => integer().nullable()();
   TextColumn get currency => text().withDefault(const Constant('TND'))();
   IntColumn get convertedAmountMinor => integer()();
   RealColumn get exchangeRate => real().withDefault(const Constant(1.0))();
@@ -91,6 +105,10 @@ class RecurringRules extends Table {
   TextColumn get frequency => text()();
   DateTimeColumn get nextDueDate => dateTime()();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
+
+  /// When set, the rule is an "auto-save" that funds this savings goal
+  /// instead of inserting an expense.
+  IntColumn get savingsGoalId => integer().nullable()();
 }
 
 /// User profile stored locally — used for auth and display.
@@ -125,13 +143,15 @@ class AppSettings extends Table {
     RecurringRules,
     UserProfiles,
     AppSettings,
+    Contributions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(openDatabaseConnection());
+  AppDatabase([QueryExecutor? executor])
+      : super(executor ?? openDatabaseConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -160,8 +180,59 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(userProfiles);
             await m.createTable(appSettings);
           }
+          if (from < 7) {
+            await m.addColumn(
+                budgetTransactions, budgetTransactions.recurringRuleId);
+            // Tables created above already carry the new columns.
+            if (from >= 4) {
+              await m.addColumn(recurringRules, recurringRules.savingsGoalId);
+            }
+            if (from >= 3) {
+              await m.addColumn(debts, debts.originalAmountMinor);
+            }
+            await m.createTable(contributions);
+            await _migrateToV7Data();
+          }
         },
       );
+
+  /// v7 data moves: recurring occurrence keys leave `notes` for the new
+  /// `recurring_rule_id` column, debts remember their original amount, and
+  /// existing goal funding becomes one contribution in the saving log.
+  Future<void> _migrateToV7Data() async {
+    await customStatement(
+      "UPDATE transactions SET "
+      "recurring_rule_id = CAST(substr(notes, 16, "
+      "instr(substr(notes, 16), ':') - 1) AS INTEGER), "
+      "notes = NULL "
+      "WHERE notes LIKE 'recurring-rule:%'",
+    );
+    await customStatement(
+      'UPDATE debts SET original_amount_minor = amount_minor '
+      'WHERE original_amount_minor IS NULL',
+    );
+    final funded = await customSelect(
+      "SELECT id, notes, currency, exchange_rate, date FROM transactions "
+      "WHERE notes LIKE 'saved:%'",
+    ).get();
+    for (final row in funded) {
+      final saved = int.tryParse(
+              (row.read<String>('notes')).substring('saved:'.length)) ??
+          0;
+      if (saved <= 0) continue;
+      final currency = row.read<String>('currency');
+      final rate = row.read<double>('exchange_rate');
+      await into(contributions).insert(
+        ContributionsCompanion.insert(
+          goalId: row.read<int>('id'),
+          amountMinor: saved,
+          convertedAmountMinor:
+              currency == 'TND' ? saved : (saved * rate * 10).round(),
+          date: row.read<DateTime>('date'),
+        ),
+      );
+    }
+  }
 
   Future<void> seedCategories() async {
     const definitions = [

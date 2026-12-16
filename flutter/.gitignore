@@ -48,3 +48,6 @@ app.*.map.json
 !.env.example
 /android/app/google-services.json
 /ios/Runner/GoogleService-Info.plist
+
+# Kotlin compiler daemon session files
+/android/.kotlin/

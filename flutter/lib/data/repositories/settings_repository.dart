@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,7 +20,7 @@ class SettingsRepository {
   static const _onboardingKey = 'onboarding_done';
   static const _biometricKey = 'biometric_enabled';
   static const _sessionKey = 'session_user_id';
-  static final _secureStorage = FlutterSecureStorage();
+  static const _secureStorage = FlutterSecureStorage();
 
   // ---------------------------------------------------------------------------
   // Currency
@@ -60,6 +64,40 @@ class SettingsRepository {
   Future<void> setBiometricEnabled(bool enabled) async {
     await _secureStorage.write(key: _biometricKey, value: enabled.toString());
   }
+
+  // ---------------------------------------------------------------------------
+  // App PIN (Phase 6 — PIN lock). Stored as a salted SHA-256 hash.
+  // ---------------------------------------------------------------------------
+
+  static const _pinHashKey = 'app_pin_hash';
+  static const _pinSaltKey = 'app_pin_salt';
+
+  Future<bool> hasPin() async {
+    return (await _secureStorage.read(key: _pinHashKey)) != null;
+  }
+
+  Future<void> setPin(String pin) async {
+    final random = Random.secure();
+    final salt = base64Url.encode(
+        List<int>.generate(16, (_) => random.nextInt(256)));
+    await _secureStorage.write(key: _pinSaltKey, value: salt);
+    await _secureStorage.write(key: _pinHashKey, value: _hashPin(pin, salt));
+  }
+
+  Future<bool> verifyPin(String pin) async {
+    final hash = await _secureStorage.read(key: _pinHashKey);
+    final salt = await _secureStorage.read(key: _pinSaltKey);
+    if (hash == null || salt == null) return false;
+    return _hashPin(pin, salt) == hash;
+  }
+
+  Future<void> clearPin() async {
+    await _secureStorage.delete(key: _pinHashKey);
+    await _secureStorage.delete(key: _pinSaltKey);
+  }
+
+  static String _hashPin(String pin, String salt) =>
+      sha256.convert(utf8.encode('$salt:$pin')).toString();
 
   // ---------------------------------------------------------------------------
   // Session

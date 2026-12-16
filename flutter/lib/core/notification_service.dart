@@ -80,15 +80,18 @@ class NotificationService {
   }
 
   /// Shows one OS notification per alert line ("Category: NN% used").
-  /// Stable ids mean re-alerts replace, rather than stack up.
-  Future<void> showBudgetAlerts(List<String> lines) async {
+  /// Callers only pass newly crossed thresholds, so each fires once.
+  Future<void> showBudgetAlerts({
+    required String title,
+    required List<String> lines,
+  }) async {
     if (lines.isEmpty) return;
     await initialize();
     try {
       for (var i = 0; i < lines.length; i++) {
         await _plugin.show(
           id: 1000 + i,
-          title: 'Budget alert',
+          title: title,
           body: lines[i],
           notificationDetails: _details,
         );

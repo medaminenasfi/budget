@@ -1,15 +1,18 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/notification_service.dart';
 import '../data/local/database.dart';
+import '../data/models/default_categories.dart';
+import '../data/repositories/backup_repository.dart';
 import '../data/repositories/budget_repository.dart';
+import '../data/repositories/report_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/auth_repository.dart';
+import '../l10n/generated/app_localizations.dart';
 
 // ---------------------------------------------------------------------------
 // Core infrastructure
@@ -23,6 +26,14 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final budgetRepositoryProvider = Provider<BudgetRepository>((ref) {
   return BudgetRepository(ref.watch(databaseProvider));
+});
+
+final backupRepositoryProvider = Provider<BackupRepository>((ref) {
+  return BackupRepository(ref.watch(databaseProvider));
+});
+
+final reportRepositoryProvider = Provider<ReportRepository>((ref) {
+  return ReportRepository(ref.watch(databaseProvider));
 });
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
@@ -89,11 +100,49 @@ final biometricEnabledProvider =
 });
 
 // ---------------------------------------------------------------------------
+// App lock (Phase 6 — PIN / biometric lock)
+// ---------------------------------------------------------------------------
+
+class PinEnabledNotifier extends StateNotifier<bool> {
+  PinEnabledNotifier(this._settings) : super(false) {
+    _load();
+  }
+
+  final SettingsRepository _settings;
+
+  Future<void> _load() async {
+    state = await _settings.hasPin();
+  }
+
+  Future<void> setPin(String pin) async {
+    await _settings.setPin(pin);
+    state = true;
+  }
+
+  Future<void> clearPin() async {
+    await _settings.clearPin();
+    state = false;
+  }
+}
+
+final pinEnabledProvider =
+    StateNotifierProvider<PinEnabledNotifier, bool>((ref) {
+  return PinEnabledNotifier(ref.watch(settingsRepositoryProvider));
+});
+
+/// True while the lock screen must cover the app.
+final appLockedProvider = StateProvider<bool>((ref) => false);
+
+/// Whether a lock (PIN or biometric) is configured.
+Future<bool> isAppLockConfigured(SettingsRepository settings) async {
+  return await settings.hasPin() || await settings.isBiometricEnabled();
+}
+
+// ---------------------------------------------------------------------------
 // Currency — global setting that drives all formatAmount() calls
 // ---------------------------------------------------------------------------
 
 /// Holds the active display currency (e.g. "TND", "EUR").
-/// Backed by SharedPreferences via SettingsRepository.
 class _CurrencyNotifier extends StateNotifier<String> {
   _CurrencyNotifier() : super('TND') {
     _load();
@@ -116,6 +165,34 @@ final appCurrencyProvider =
   return _CurrencyNotifier();
 });
 
+/// Latest "1 currency = X TND" rates, used to show TND totals in the display
+/// currency. Kept as a plain cache so formatting stays synchronous.
+final Map<String, double> _displayRates = {};
+
+void updateDisplayRates(Iterable<ExchangeRate> rates) {
+  _displayRates
+    ..clear()
+    ..addEntries(rates.map((rate) => MapEntry(rate.targetCurrency, rate.rate)));
+}
+
+/// Whether a rate is stored for [currency] (TND never needs one).
+bool hasRateFor(String currency) =>
+    currency == 'TND' || _displayRates.containsKey(currency);
+
+double displayRateFor(String currency) =>
+    currency == 'TND' ? 1 : (_displayRates[currency] ?? 1);
+
+final exchangeRatesProvider =
+    FutureProvider.autoDispose<List<ExchangeRate>>((ref) async {
+  final rates = await ref.watch(budgetRepositoryProvider).exchangeRates();
+  updateDisplayRates(rates);
+  return rates;
+});
+
+// ---------------------------------------------------------------------------
+// Language & theme
+// ---------------------------------------------------------------------------
+
 class _LocaleNotifier extends StateNotifier<String> {
   _LocaleNotifier() : super('en') {
     _load();
@@ -137,10 +214,6 @@ final appLocaleProvider =
     StateNotifierProvider<_LocaleNotifier, String>((ref) {
   return _LocaleNotifier();
 });
-
-// ---------------------------------------------------------------------------
-// Theme mode — light / dark / system (Phase 6)
-// ---------------------------------------------------------------------------
 
 class _ThemeModeNotifier extends StateNotifier<ThemeMode> {
   _ThemeModeNotifier() : super(ThemeMode.system) {
@@ -191,6 +264,8 @@ final appThemeModeProvider =
 // ---------------------------------------------------------------------------
 
 const _kNotificationsEnabledKey = 'budget_alert_notifications';
+const _kAlertThresholdKey = 'budget_alert_threshold';
+const _kAlertLevelPrefix = 'budget_alert_level:';
 
 Future<bool> areNotificationsEnabled() async {
   final prefs = await SharedPreferences.getInstance();
@@ -222,6 +297,56 @@ final notificationsEnabledProvider =
   return _NotificationsEnabledNotifier();
 });
 
+/// Warning threshold (percent of budget) for alerts; 100% always alerts too.
+class _AlertThresholdNotifier extends StateNotifier<int> {
+  _AlertThresholdNotifier() : super(80) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    state = prefs.getInt(_kAlertThresholdKey) ?? 80;
+  }
+
+  Future<void> setThreshold(int percent) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kAlertThresholdKey, percent);
+    state = percent;
+  }
+}
+
+final alertThresholdProvider =
+    StateNotifierProvider<_AlertThresholdNotifier, int>((ref) {
+  return _AlertThresholdNotifier();
+});
+
+/// The highest threshold [percent] has reached: 0, [warnPercent] or 100.
+int alertLevel(int percent, int warnPercent) {
+  if (percent >= 100) return 100;
+  if (percent >= warnPercent) return warnPercent;
+  return 0;
+}
+
+/// Picks the alerts whose level rose above what was already notified, and
+/// returns the levels to remember. Budgets that dropped below the warning
+/// threshold are reset so a later crossing notifies again.
+({List<BudgetAlert> toNotify, Map<String, int> levels}) newlyCrossedAlerts({
+  required List<BudgetAlert> alerts,
+  required Map<String, int> notifiedLevels,
+  required int warnPercent,
+}) {
+  final toNotify = <BudgetAlert>[];
+  final levels = <String, int>{
+    for (final key in notifiedLevels.keys) key: 0,
+  };
+  for (final alert in alerts) {
+    final level = alertLevel(alert.percentUsed, warnPercent);
+    levels[alert.key] = level;
+    if (level > (notifiedLevels[alert.key] ?? 0)) toNotify.add(alert);
+  }
+  return (toNotify: toNotify, levels: levels);
+}
+
 // ---------------------------------------------------------------------------
 // Month selector — drives all monthly expense queries
 // ---------------------------------------------------------------------------
@@ -232,101 +357,104 @@ final selectedMonthProvider = StateProvider<DateTime>((ref) {
 });
 
 // ---------------------------------------------------------------------------
-// Dashboard & budget alerts (use current real month always)
+// Dashboard & budget alerts (always the current real month)
 // ---------------------------------------------------------------------------
 
+/// Loads the dashboard. Doubles as the app-open check that applies due
+/// recurring rules (spec §7).
 final dashboardProvider =
     FutureProvider.autoDispose<List<CategorySummary>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
   final database = ref.watch(databaseProvider);
   await database.seedCategories();
+  updateDisplayRates(await repository.exchangeRates());
   await repository.processDueRecurringRules(DateTime.now());
   return repository.dashboardSummaries(DateTime.now());
 });
 
+/// Budgets above the warning threshold. Every save invalidates
+/// [dashboardProvider], so this recomputes after each new transaction and
+/// notifies only when a threshold is newly crossed (spec §7).
 final budgetAlertsProvider =
     FutureProvider.autoDispose<List<BudgetAlert>>((ref) async {
-  final repository = ref.watch(budgetRepositoryProvider);
-  await ref.watch(databaseProvider).seedCategories();
-  final alerts = repository.budgetAlerts(DateTime.now());
-
-  // Fire OS notifications for crossed thresholds (spec §7). Runs
-  // unawaited so the dashboard never blocks on the plugin.
-  unawaited(_fireThresholdNotifications(ref, alerts));
-
+  await ref.watch(dashboardProvider.future);
+  final warnPercent = ref.watch(alertThresholdProvider);
+  final alerts = await ref
+      .watch(budgetRepositoryProvider)
+      .budgetAlerts(DateTime.now(), warnPercent: warnPercent);
+  unawaited(_notifyCrossedThresholds(ref, alerts, warnPercent));
   return alerts;
 });
 
-Future<void> _fireThresholdNotifications(
+Future<void> _notifyCrossedThresholds(
   Ref ref,
-  Future<List<BudgetAlert>> alertsFuture,
+  List<BudgetAlert> alerts,
+  int warnPercent,
 ) async {
   try {
-    final enabled = await areNotificationsEnabled();
-    if (!enabled) return;
-    final alerts = await alertsFuture;
-    if (alerts.isEmpty) return;
-    await ref
-        .read(notificationServiceProvider)
-        .showBudgetAlerts([
-      for (final alert in alerts) '${alert.categoryName}: ${alert.percentUsed}% used',
-    ]);
+    final prefs = await SharedPreferences.getInstance();
+    final notified = <String, int>{
+      for (final key in prefs.getKeys())
+        if (key.startsWith(_kAlertLevelPrefix))
+          key.substring(_kAlertLevelPrefix.length): prefs.getInt(key) ?? 0,
+    };
+    final result = newlyCrossedAlerts(
+      alerts: alerts,
+      notifiedLevels: notified,
+      warnPercent: warnPercent,
+    );
+    for (final entry in result.levels.entries) {
+      if (entry.value == 0) {
+        await prefs.remove('$_kAlertLevelPrefix${entry.key}');
+      } else {
+        await prefs.setInt('$_kAlertLevelPrefix${entry.key}', entry.value);
+      }
+    }
+    if (result.toNotify.isEmpty || !await areNotificationsEnabled()) return;
+    final l10n = lookupAppLocalizations(
+        Locale(prefs.getString('app_locale') ?? 'en'));
+    await ref.read(notificationServiceProvider).showBudgetAlerts(
+          title: l10n.budgetAlerts,
+          lines: [
+            for (final alert in result.toNotify) budgetAlertLine(l10n, alert),
+          ],
+        );
   } catch (_) {
     // Notifications are best-effort; never break the dashboard.
   }
 }
 
-final budgetAlertLinesProvider =
-    FutureProvider.autoDispose<List<String>>((ref) async {
-  final alerts = await ref.watch(budgetAlertsProvider.future);
-  return [
-    for (final alert in alerts) '${alert.categoryName}: ${alert.percentUsed}% used',
-  ];
-});
+/// "Monthly Expenses: 85% used" / "Trip to Paris: 102% used".
+String budgetAlertLine(AppLocalizations l10n, BudgetAlert alert) {
+  final name = alert.isMonthly
+      ? l10n.monthlyExpenses
+      : l10n.tripNamed(alert.tripName!);
+  return '$name: ${l10n.percentUsed(alert.percentUsed)}';
+}
 
 // ---------------------------------------------------------------------------
-// Monthly expenses (drive by selectedMonthProvider)
+// Monthly expenses (driven by selectedMonthProvider)
 // ---------------------------------------------------------------------------
 
 final monthlySummaryProvider =
     FutureProvider.autoDispose<CategorySummary>((ref) async {
   final selectedMonth = ref.watch(selectedMonthProvider);
   final database = ref.watch(databaseProvider);
+  final repository = ref.watch(budgetRepositoryProvider);
   await database.seedCategories();
 
-  // Get the monthly category
   final categories = await (database.select(database.categories)
         ..where((c) => c.type.equals('monthly'))
         ..limit(1))
       .get();
   if (categories.isEmpty) throw StateError('Monthly category not found');
-  final category = categories.first;
 
-  // Get budget for selected month
-  final budgetRows = await (database.select(database.budgets)
-        ..where((b) =>
-            b.categoryId.equals(category.id) &
-            b.periodMonth.equals(selectedMonth.month) &
-            b.periodYear.equals(selectedMonth.year)))
-      .get();
-
-  // Get transactions for selected month
-  final transactions = await (database.select(database.budgetTransactions)
-        ..where((t) =>
-            t.categoryId.equals(category.id) &
-            t.date.isBetweenValues(
-              DateTime(selectedMonth.year, selectedMonth.month),
-              DateTime(selectedMonth.year, selectedMonth.month + 1),
-            )))
-      .get();
-
+  final expenses = await repository.monthlyExpenses(selectedMonth);
   return CategorySummary(
-    category: category,
-    budgetMinor: budgetRows.isEmpty
-        ? null
-        : budgetRows.fold<int>(0, (total, b) => total + b.amountMinor),
-    spentMinor: transactions.fold<int>(
-        0, (total, t) => total + t.convertedAmountMinor),
+    category: categories.first,
+    budgetMinor: await repository.monthlyBudget(selectedMonth),
+    spentMinor:
+        expenses.fold<int>(0, (total, t) => total + t.convertedAmountMinor),
   );
 });
 
@@ -347,42 +475,61 @@ final filterVisibleProvider = StateProvider.autoDispose<bool>((ref) => false);
 final monthlySearchProvider = StateProvider.autoDispose<String>((ref) => '');
 final monthlyCategoryProvider =
     StateProvider.autoDispose<String?>((ref) => null);
-final monthlyMinAmountProvider =
-    StateProvider.autoDispose<String>((ref) => '');
-final monthlyMaxAmountProvider =
-    StateProvider.autoDispose<String>((ref) => '');
+final monthlyCurrencyFilterProvider =
+    StateProvider.autoDispose<String?>((ref) => null);
+
+/// Amount range bounds in TND millimes (entered in the display currency).
+final monthlyMinAmountProvider = StateProvider.autoDispose<int?>((ref) => null);
+final monthlyMaxAmountProvider = StateProvider.autoDispose<int?>((ref) => null);
 final monthlyDateRangeProvider =
     StateProvider.autoDispose<DateTimeRange?>((ref) => null);
-final monthlyTypeFilterProvider =
-    StateProvider.autoDispose<String?>((ref) => null); // 'expense'|'income'|null
 
-final filteredMonthlyExpensesProvider =
-    FutureProvider.autoDispose<List<BudgetTransaction>>((ref) async {
-  final items = await ref.watch(monthlyExpensesProvider.future);
-  final query = ref.watch(monthlySearchProvider).trim().toLowerCase();
-  final category = ref.watch(monthlyCategoryProvider);
-  final minAmount = int.tryParse(ref.watch(monthlyMinAmountProvider));
-  final maxAmount = int.tryParse(ref.watch(monthlyMaxAmountProvider));
-  final dateRange = ref.watch(monthlyDateRangeProvider);
+/// Applies the search box and every filter (spec §7: date range, category,
+/// amount range, currency).
+List<BudgetTransaction> filterTransactions(
+  List<BudgetTransaction> items, {
+  String query = '',
+  String? subcategory,
+  String? currency,
+  int? minTndMinor,
+  int? maxTndMinor,
+  DateTimeRange? dateRange,
+}) {
+  final needle = query.trim().toLowerCase();
   return items
       .where(
         (item) =>
-            (query.isEmpty ||
-                item.title.toLowerCase().contains(query) ||
-                (item.subcategory?.toLowerCase().contains(query) ?? false)) &&
-            (category == null || item.subcategory == category) &&
-            (minAmount == null || item.amountMinor >= minAmount) &&
-            (maxAmount == null || item.amountMinor <= maxAmount) &&
+            (needle.isEmpty ||
+                item.title.toLowerCase().contains(needle) ||
+                (item.subcategory?.toLowerCase().contains(needle) ?? false)) &&
+            (subcategory == null || item.subcategory == subcategory) &&
+            (currency == null || item.currency == currency) &&
+            (minTndMinor == null || item.convertedAmountMinor >= minTndMinor) &&
+            (maxTndMinor == null || item.convertedAmountMinor <= maxTndMinor) &&
             (dateRange == null ||
                 (!item.date.isBefore(dateRange.start) &&
                     item.date
                         .isBefore(dateRange.end.add(const Duration(days: 1))))),
       )
       .toList();
+}
+
+final filteredMonthlyExpensesProvider =
+    FutureProvider.autoDispose<List<BudgetTransaction>>((ref) async {
+  final items = await ref.watch(monthlyExpensesProvider.future);
+  return filterTransactions(
+    items,
+    query: ref.watch(monthlySearchProvider),
+    subcategory: ref.watch(monthlyCategoryProvider),
+    currency: ref.watch(monthlyCurrencyFilterProvider),
+    minTndMinor: ref.watch(monthlyMinAmountProvider),
+    maxTndMinor: ref.watch(monthlyMaxAmountProvider),
+    dateRange: ref.watch(monthlyDateRangeProvider),
+  );
 });
 
 // ---------------------------------------------------------------------------
-// Special, travel, savings, debts — unchanged
+// Special, travel, savings, debts
 // ---------------------------------------------------------------------------
 
 final specialPurchasesProvider =
@@ -400,7 +547,8 @@ final specialSummaryProvider =
   return summaries.firstWhere((summary) => summary.category.type == 'special');
 });
 
-final tripsProvider = FutureProvider.autoDispose<List<TripProgress>>((ref) async {
+final tripsProvider =
+    FutureProvider.autoDispose<List<TripProgress>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
   final database = ref.watch(databaseProvider);
   await database.seedCategories();
@@ -442,6 +590,12 @@ final savingsRecordsProvider =
 });
 final savingsSearchProvider = StateProvider.autoDispose<String>((ref) => '');
 
+/// Saving log of a goal or special purchase.
+final contributionsProvider = FutureProvider.autoDispose
+    .family<List<Contribution>, int>((ref, goalId) async {
+  return ref.watch(budgetRepositoryProvider).contributions(goalId);
+});
+
 final debtsProvider = FutureProvider.autoDispose<List<Debt>>((ref) async {
   final repository = ref.watch(budgetRepositoryProvider);
   final database = ref.watch(databaseProvider);
@@ -475,14 +629,8 @@ final debtTotalsProvider =
 /// Six-month trend data for the Home dashboard chart (Phase 3).
 final sixMonthTrendProvider =
     FutureProvider.autoDispose<List<TrendPoint>>((ref) async {
-  final repository = ref.watch(budgetRepositoryProvider);
-  await ref.watch(databaseProvider).seedCategories();
-  return repository.sixMonthTrend(DateTime.now());
-});
-
-final exchangeRatesProvider =
-    FutureProvider.autoDispose<List<ExchangeRate>>((ref) async {
-  return ref.watch(budgetRepositoryProvider).exchangeRates();
+  await ref.watch(dashboardProvider.future);
+  return ref.watch(budgetRepositoryProvider).sixMonthTrend(DateTime.now());
 });
 
 final recurringRulesProvider =
@@ -494,32 +642,67 @@ final recurringRulesProvider =
   return repository.recurringRules(activeOnly: false);
 });
 
+/// Refreshes everything that shows money after a change.
+void invalidateMoneyProviders(WidgetRef ref) {
+  ref.invalidate(dashboardProvider);
+  ref.invalidate(monthlyExpensesProvider);
+  ref.invalidate(monthlySummaryProvider);
+  ref.invalidate(specialPurchasesProvider);
+  ref.invalidate(tripsProvider);
+  ref.invalidate(savingsSummaryProvider);
+  ref.invalidate(savingsRecordsProvider);
+  ref.invalidate(debtsProvider);
+  ref.invalidate(settledDebtsProvider);
+  ref.invalidate(recurringRulesProvider);
+}
+
 // ---------------------------------------------------------------------------
-// Currency-aware formatting helpers
+// Currency-aware formatting & parsing helpers
 // ---------------------------------------------------------------------------
 
-/// Formats [minorUnits] (stored as TND millis × 1000) in the given [currency].
-/// When currency == TND: divide by 1000 with 3 decimal places.
-/// When currency == other: convert via exchange rate, divide by 100 with 2 dp.
-///
-/// For simple display (no conversion), use [formatAmount] with [minorUnits]
-/// already in TND millis.
-String formatAmount(int minorTnd, String currency,
-    {double exchangeRate = 1.0}) {
+/// Formats a TND-millimes total in the display [currency], converting with
+/// the stored rate (or [exchangeRate] when given).
+String formatAmount(int minorTnd, String currency, {double? exchangeRate}) {
   if (currency == 'TND') {
     final sign = minorTnd < 0 ? '-' : '';
     final absolute = minorTnd.abs();
     return '$sign${(absolute / 1000).toStringAsFixed(3)} TND';
   }
-  // Convert TND millis to foreign currency
-  final converted = minorTnd / 1000 / exchangeRate;
+  final rate = exchangeRate ?? displayRateFor(currency);
+  final converted = minorTnd / 1000 / rate;
   final sign = converted < 0 ? '-' : '';
-  final symbol = _currencySymbol(currency);
-  return '$sign${converted.abs().toStringAsFixed(2)} $symbol';
+  return '$sign${converted.abs().toStringAsFixed(2)} ${currencySymbol(currency)}';
+}
+
+/// Formats an amount already in [currency]'s own minor units
+/// (millimes for TND, cents otherwise) — e.g. an entry's original amount.
+String formatMinor(int minor, String currency) {
+  final sign = minor < 0 ? '-' : '';
+  if (currency == 'TND') {
+    return '$sign${(minor.abs() / 1000).toStringAsFixed(3)} TND';
+  }
+  return '$sign${(minor.abs() / 100).toStringAsFixed(2)} ${currencySymbol(currency)}';
 }
 
 /// Legacy alias — formats TND millis with TND symbol.
 String formatTnd(int minorUnits) => formatAmount(minorUnits, 'TND');
+
+String currencySymbol(String currency) =>
+    kCurrencySymbols[currency] ?? currency;
+
+/// Parses user input ("12,5") into [currency] minor units.
+int? parseCurrencyMinor(String value, String currency) {
+  final amount = double.tryParse(value.trim().replaceAll(',', '.'));
+  if (amount == null) return null;
+  return (amount * (currency == 'TND' ? 1000 : 100)).round();
+}
+
+/// Text for an amount field when editing an existing [minor] value.
+String minorToInput(int minor, String currency) =>
+    (minor / (currency == 'TND' ? 1000 : 100))
+        .toStringAsFixed(currency == 'TND' ? 3 : 2);
+
+int? parseTnd(String value) => parseCurrencyMinor(value, 'TND');
 
 /// Muted text color that adapts to the current brightness (dark mode).
 Color subtleTextColor(BuildContext context) {
@@ -533,25 +716,4 @@ Color surfaceCardColor(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark
       ? const Color(0xFF232935)
       : Colors.white;
-}
-
-String _currencySymbol(String currency) {
-  const symbols = {
-    'TND': 'TND',
-    'EUR': '€',
-    'USD': '\$',
-    'GBP': '£',
-    'MAD': 'MAD',
-    'DZD': 'DZD',
-    'SAR': 'SAR',
-    'AED': 'AED',
-    'JPY': '¥',
-    'CNY': '¥',
-  };
-  return symbols[currency] ?? currency;
-}
-
-int? parseTnd(String value) {
-  final amount = double.tryParse(value.replaceAll(',', '.'));
-  return amount == null ? null : (amount * 1000).round();
 }

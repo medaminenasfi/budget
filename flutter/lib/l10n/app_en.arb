@@ -1,91 +1,683 @@
 {
   "@@locale": "en",
   "appTitle": "Smart Budget Manager",
-  "@appTitle": { "description": "Application title" },
+  "@appTitle": {
+    "description": "Application title"
+  },
   "homeTitle": "Smart Budget",
-  "@homeTitle": { "description": "Home screen app bar title" },
-  "thisMonthIn": "This month in {currency}",
-  "@thisMonthIn": { "description": "Subtitle on Home showing display currency", "placeholders": { "currency": { "type": "String" } } },
-  "helloName": "Hello, {name}!",
-  "@helloName": { "description": "Greeting with first name", "placeholders": { "name": { "type": "String" } } },
-  "yourBudgetSummary": "Your budget summary",
-  "budgetAlerts": "Budget alerts",
-  "percentUsed": "{percent}% used",
-  "@percentUsed": { "description": "Budget alert line, e.g. 82% used", "placeholders": { "percent": { "type": "int" } } },
-  "youOweOwed": "You owe {owe} · Owed {owed}",
-  "@youOweOwed": { "description": "Debt badge on Home", "placeholders": { "owe": { "type": "String" }, "owed": { "type": "String" } } },
-  "netPosition": "Net: {amount}",
-  "@netPosition": { "placeholders": { "amount": { "type": "String" } } },
-  "spentAmount": "Spent {amount}",
-  "@spentAmount": { "placeholders": { "amount": { "type": "String" } } },
-  "fundedAmount": "Funded {amount}",
-  "@fundedAmount": { "placeholders": { "amount": { "type": "String" } } },
-  "remainingAmount": "Remaining {amount}",
-  "@remainingAmount": { "placeholders": { "amount": { "type": "String" } } },
-  "noBudgetSet": "No budget set",
-  "addPurchaseToStart": "Add a purchase to start",
-  "addGoalToStart": "Add a goal to start",
-  "addExpense": "Add expense",
-  "accountAndSettings": "Account & settings",
-  "sixMonthTrend": "Six-month trend",
+  "cancel": "Cancel",
+  "save": "Save",
+  "add": "Add",
+  "edit": "Edit",
+  "delete": "Delete",
+  "select": "Select",
+  "close": "Close",
+  "back": "Back",
+  "continueLabel": "Continue",
+  "or": "or",
+  "clearAll": "Clear all",
+  "clearSearch": "Clear search",
+  "notSet": "Not set",
+  "general": "General",
+  "couldNotLoad": "Could not load data: {error}",
+  "@couldNotLoad": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "titleLabel": "Title",
+  "categoryLabel": "Category",
+  "currency": "Currency",
+  "amountIn": "Amount ({currency})",
+  "@amountIn": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "dateLabel": "Date",
+  "notes": "Notes",
+  "selectCategory": "— Select category —",
+  "allCategories": "All categories",
+  "allCurrencies": "All currencies",
+  "convertedPreview": "Converted: {amount}",
+  "@convertedPreview": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noRateWarning": "No exchange rate set for {currency} — converting 1:1. Set it in Settings › Exchange rates.",
+  "@noRateWarning": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "budget": "Budget",
+  "spent": "Spent",
+  "remaining": "Remaining",
+  "target": "Target",
+  "funded": "Funded",
+  "goals": "Goals",
+  "saved": "Saved",
+  "budgetIn": "Budget ({currency})",
+  "@budgetIn": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "attachReceipt": "Attach receipt",
+  "viewReceipt": "View receipt",
+  "removeReceipt": "Remove receipt",
+  "takePhoto": "Take photo",
+  "chooseFromGallery": "Choose from gallery",
+  "receipt": "Receipt",
+  "receiptMissing": "The receipt image can't be found on this device.",
   "monthlyExpenses": "Monthly Expenses",
   "specialPurchases": "Special Purchases",
   "travel": "Travel",
   "savings": "Savings",
   "debtTracker": "Debt Tracker",
+  "subFoodDining": "Food & Dining",
+  "subGroceries": "Groceries",
+  "subTransport": "Transport",
+  "subShopping": "Shopping",
+  "subBills": "Bills & Utilities",
+  "subRent": "Rent / Housing",
+  "subHealth": "Health",
+  "subEntertainment": "Entertainment",
+  "subEducation": "Education",
+  "subSubscriptions": "Subscriptions",
+  "subPersonalCare": "Personal Care",
+  "subFamily": "Family",
+  "subOther": "Other",
+  "subHotel": "Hotel",
+  "subTickets": "Tickets",
+  "subFood": "Food",
+  "subActivities": "Activities",
+  "thisMonthIn": "This month in {currency}",
+  "@thisMonthIn": {
+    "description": "Subtitle on Home showing display currency",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "helloName": "Hello, {name}!",
+  "@helloName": {
+    "description": "Greeting with first name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "yourBudgetSummary": "Your budget summary",
+  "budgetAlerts": "Budget alerts",
+  "percentUsed": "{percent}% used",
+  "@percentUsed": {
+    "description": "Budget alert line, e.g. 82% used",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "tripNamed": "Trip: {name}",
+  "@tripNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "youOweOwed": "You owe {owe} · Owed {owed}",
+  "@youOweOwed": {
+    "description": "Debt badge on Home",
+    "placeholders": {
+      "owe": {
+        "type": "String"
+      },
+      "owed": {
+        "type": "String"
+      }
+    }
+  },
+  "netPosition": "Net: {amount}",
+  "@netPosition": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "spentAmount": "Spent {amount}",
+  "@spentAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fundedAmount": "Funded {amount}",
+  "@fundedAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingAmount": "Remaining {amount}",
+  "@remainingAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "noBudgetSet": "No budget set",
+  "addPurchaseToStart": "Add a purchase to start",
+  "addGoalToStart": "Add a goal to start",
+  "noActiveDebts": "No active debts",
+  "quickAdd": "Quick add",
+  "accountAndSettings": "Account & settings",
+  "sixMonthTrend": "Six-month trend",
+  "addExpense": "Add expense",
+  "editExpense": "Edit expense",
+  "filters": "Filters",
+  "setMonthlyBudget": "Set monthly budget",
+  "searchExpenses": "Search expenses",
+  "noExpensesYet": "No expenses yet. Add your first one.",
+  "selectMonth": "Select month",
+  "minAmount": "Min ({currency})",
+  "@minAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "maxAmount": "Max ({currency})",
+  "@maxAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "dateRange": "Date range",
+  "spendingByCategory": "Spending by category",
+  "spendingByWeek": "Spending by week",
+  "weekShort": "W{n}",
+  "@weekShort": {
+    "description": "Week-of-month axis label",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "recurringBadge": "Recurring",
+  "specialIntro": "Add an item and its price, then add money until you reach the full amount. Tick it once bought.",
+  "searchPurchases": "Search purchases",
+  "noSpecialPurchases": "No special purchases yet. Add one.",
+  "addPurchase": "Add purchase",
+  "addSpecialPurchase": "Add special purchase",
+  "editPurchase": "Edit purchase",
+  "itemName": "Item name",
+  "targetPrice": "Target price ({currency})",
+  "@targetPrice": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "addMoneyTo": "Add money to {title}",
+  "@addMoneyTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "addMoney": "Add money",
+  "targetSavedRemaining": "Target {target} · Saved {saved} · Remaining {remaining}",
+  "@targetSavedRemaining": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "saved": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "completedAmount": "Completed {amount}",
+  "@completedAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "savedRemaining": "Saved {saved} · Remaining {remaining}",
+  "@savedRemaining": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "purchased": "Purchased",
+  "history": "History",
+  "noContributions": "No money added yet.",
+  "autoSaveTag": "Auto-save",
+  "noTrips": "No trips yet. Add your first trip.",
+  "addTrip": "Add trip",
+  "editTrip": "Edit trip",
+  "deleteTripTitle": "Delete trip?",
+  "deleteTripBody": "{name} and all its expenses will be deleted.",
+  "@deleteTripBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "destination": "Destination",
+  "tripDates": "{start} – {end}",
+  "@tripDates": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetRemaining": "Budget {budget} · Remaining {remaining}",
+  "@budgetRemaining": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "startLabel": "Start",
+  "endLabel": "End",
+  "existingExpenses": "Existing expenses {spent}. Remaining with this budget: {remaining}",
+  "@existingExpenses": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "searchTravel": "Search travel expenses",
+  "noTripExpenses": "No trip expenses yet.",
+  "addTravelExpense": "Add travel expense",
+  "editTravelExpense": "Edit travel expense",
+  "savingsIntro": "Add a goal, then add money until it is complete. You can have many goals and auto-save into them.",
+  "searchSavings": "Search savings",
+  "noSavingsGoals": "No savings goals yet. Add one.",
+  "addGoal": "Add goal",
+  "addSavingsGoal": "Add savings goal",
+  "editGoal": "Edit goal",
+  "goalName": "Goal name",
+  "goalAmount": "Goal amount ({currency})",
+  "@goalAmount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "savingsGoal": "Savings goal",
+  "autoSave": "Auto-save",
+  "noActiveDebtsLong": "No active debts. Add who you owe or who owes you.",
+  "iOwe": "I owe",
+  "owedToMe": "Owed to me",
+  "net": "Net",
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "originalAmount": "Originally {amount}",
+  "@originalAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "settled": "Settled",
+  "settledHistory": "Settled history",
+  "noSettledDebts": "No settled debts yet.",
+  "addDebt": "Add debt",
+  "person": "Person",
+  "dueDate": "Due date",
+  "payPerson": "Pay {name}",
+  "@payPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveFrom": "Payment from {name}",
+  "@receiveFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payment": "Payment ({currency})",
+  "@payment": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "settleAll": "Settle all",
+  "pay": "Pay",
+  "recordAsExpense": "Also add to Monthly Expenses",
+  "debtPaymentTitle": "Debt payment: {name}",
+  "@debtPaymentTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exchangeRates": "Exchange rates",
+  "exchangeRatesSubtitle": "Manual rates to TND used for conversions",
+  "ratesNote": "Rates are locked into each entry when it is saved, so changing a rate never changes past entries.",
+  "rateNotSet": "No rate set — amounts convert 1:1",
+  "rateValue": "1 {currency} = {rate} TND",
+  "@rateValue": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "updatedOn": "Updated {date}",
+  "@updatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "setRateFor": "Rate for {currency}",
+  "@setRateFor": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "rateLabel": "TND for 1 {currency}",
+  "@rateLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringExpenses": "Recurring expenses",
+  "recurringExpensesSubtitle": "Bills, subscriptions and auto-save that repeat",
+  "processDueRules": "Apply due rules now",
+  "recurringIntro": "Bills and subscriptions (rent, Netflix) are added to Monthly Expenses on their due date. Auto-save rules put money into a savings goal. Due rules are applied every time the app opens.",
+  "noRecurringRules": "None yet. Tap + to add rent, bills, subscriptions or an auto-save.",
+  "nextDue": "Next {date}",
+  "@nextDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "rulePaused": "Paused",
+  "addRecurring": "Add recurring rule",
+  "ruleKindExpense": "Expense",
+  "recurringHint": "e.g. Netflix, Rent",
+  "frequency": "Frequency",
+  "weekly": "Weekly",
+  "monthly": "Monthly",
+  "yearly": "Yearly",
+  "firstDueDate": "First due",
+  "autoSaveInto": "Auto-save into {goal}",
+  "@autoSaveInto": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "noGoalsForAutoSave": "Add an unfinished savings goal first.",
+  "appliedCount": "{count, plural, =0{Nothing was due} =1{1 due item applied} other{{count} due items applied}}",
+  "@appliedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settings": "Settings",
   "profile": "Profile",
   "appearance": "Appearance",
   "themeSystemDefault": "System default",
   "themeLight": "Light",
   "themeDark": "Dark",
-  "currency": "Currency",
-  "displayCurrency": "Display Currency",
-  "currencyChangedNote": "Changing currency updates amounts across the entire app.",
+  "displayCurrency": "Display currency",
+  "currencyChangedNote": "Totals across the app are shown in this currency.",
+  "currencyChangedTo": "Display currency changed to {currency}.",
+  "@currencyChangedTo": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "noRateForDisplay": "No exchange rate set for {currency}. Amounts show 1:1 until you set one below.",
+  "@noRateForDisplay": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
   "language": "Language",
   "languageEnglish": "English",
   "languageFrench": "Français",
   "languageArabic": "العربية",
-  "more": "More",
+  "more": "Alerts & automation",
   "budgetAlertNotifications": "Budget alert notifications",
-  "budgetAlertNotificationsSubtitle": "Get notified when a budget reaches 80% or 100%",
+  "budgetAlertNotificationsSubtitle": "Notify once when a budget reaches {percent}% and 100%",
+  "@budgetAlertNotificationsSubtitle": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "alertThreshold": "Warn at",
   "notificationPermissionDenied": "Notification permission was denied.",
-  "recurringExpenses": "Recurring expenses",
-  "recurringExpensesSubtitle": "Subscriptions and bills that repeat automatically",
   "changePassword": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "passwordUpdated": "Password updated",
+  "passwordTooShort": "Password must be at least 6 characters.",
+  "accountNotFound": "Account not found.",
+  "googleNoPassword": "Google accounts sign in with Google, not a password.",
+  "wrongCurrentPassword": "Current password is incorrect.",
   "security": "Security",
-  "biometricLogin": "Biometric Login",
+  "appPin": "App PIN",
+  "appPinOn": "The app asks for your PIN",
+  "appPinOff": "Lock the app with a 4–6 digit PIN",
+  "changePin": "Change PIN",
+  "enterNewPin": "Enter a new PIN (4–6 digits)",
+  "confirmPin": "Confirm the PIN",
+  "pinsDontMatch": "The PINs don't match.",
+  "pinTooShort": "The PIN must be 4 to 6 digits.",
+  "pinSet": "PIN lock is on",
+  "pinRemoved": "PIN removed",
+  "lockNote": "With a PIN or biometric login on, the app locks when it starts and after 30 seconds in the background.",
+  "biometricLogin": "Biometric unlock",
   "biometricNotAvailable": "Not available on this device",
-  "biometricEnabledSubtitle": "Face ID / Fingerprint enabled",
-  "biometricSetupSubtitle": "Use fingerprint or face to log in",
-  "signOut": "Sign Out",
+  "biometricEnabledSubtitle": "Face ID / fingerprint enabled",
+  "biometricSetupSubtitle": "Use fingerprint or face to unlock",
+  "signOut": "Sign out",
+  "signOutConfirm": "Are you sure you want to sign out?",
   "about": "About",
-  "dataStorage": "Data Storage",
+  "dataStorage": "Data storage",
   "dataStorageSubtitle": "All data stored locally on device",
   "version": "Version {version}",
-  "@version": { "placeholders": { "version": { "type": "String" } } },
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "profileUpdated": "Profile updated",
+  "notLoggedIn": "Not signed in",
+  "googleAccount": "Google account",
+  "changePhoto": "Change photo",
+  "editProfile": "Edit profile",
+  "name": "Name",
+  "emailCannotChange": "Email (cannot be changed)",
+  "region": "Region",
+  "appLocked": "Smart Budget is locked",
+  "enterPin": "Enter your PIN",
+  "wrongPin": "Wrong PIN. Try again.",
+  "tryAgainIn": "Too many attempts. Try again in {seconds} s.",
+  "@tryAgainIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "unlockWithBiometrics": "Unlock with biometrics",
+  "forgotPinSignOut": "Forgot PIN? Sign out",
+  "authReason": "Authenticate to access your budget",
+  "bioCancelled": "Authentication was cancelled.",
+  "bioUnsupported": "Device authentication isn't supported here.",
+  "bioNoHardware": "No biometric hardware is available on this device.",
+  "bioNotEnrolled": "Set up Face ID, fingerprint or another biometric in your device settings first.",
+  "bioLockedOut": "Biometrics are locked. Unlock them in your device settings, then try again.",
+  "bioPasscodeNotSet": "Set a device passcode before enabling biometrics.",
+  "bioUnknown": "Device authentication could not be completed. Check your device security settings and try again.",
   "welcomeBack": "Welcome back",
   "signInToYourBudget": "Sign in to your budget",
   "email": "Email",
   "password": "Password",
-  "signIn": "Sign In",
-  "useBiometrics": "Use Biometrics",
+  "signIn": "Sign in",
   "noAccountSignUp": "Don't have an account? Sign up",
   "welcomeTo": "Welcome to\nSmart Budget",
   "createAccountToStart": "Create your account to get started.",
   "yourName": "Your name",
   "emailAddress": "Email address",
-  "continueLabel": "Continue",
   "continueWithGoogle": "Continue with Google",
   "haveAccountSignIn": "Already have an account? Sign in",
   "almostDone": "Almost done!",
   "regionAndCurrencyPrompt": "Set your region and preferred currency.",
-  "regionCountry": "Region / Country",
+  "regionCountry": "Region / country",
   "preferredCurrency": "Preferred currency",
-  "createAccount": "Create Account",
-  "back": "Back",
-  "enableBiometricLogin": "Enable Biometric Login?",
-  "biometricSetupBody": "Use Face ID, Touch ID, or fingerprint to quickly access your budget without typing your password.",
-  "enableBiometrics": "Enable Biometrics",
-  "skipForNow": "Skip for now"
+  "createAccount": "Create account",
+  "enableBiometricLogin": "Enable biometric unlock?",
+  "biometricSetupBody": "Use Face ID, Touch ID or your fingerprint to open your budget quickly without typing anything.",
+  "enableBiometrics": "Enable biometrics",
+  "skipForNow": "Skip for now",
+  "enterName": "Please enter your name.",
+  "enterValidEmail": "Please enter a valid email.",
+  "emailRegistered": "This email is already registered. Please sign in.",
+  "googleCancelled": "Google Sign-In was cancelled.",
+  "googleFailed": "Google Sign-In failed: {error}",
+  "@googleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "fillAllFields": "Please fill in all fields.",
+  "incorrectCredentials": "Incorrect email or password.",
+  "dataSection": "Data",
+  "backupData": "Back up data",
+  "backupDataSubtitle": "Save all records to a JSON file (receipt photos not included)",
+  "restoreData": "Restore from backup",
+  "restoreDataSubtitle": "Replace current data with a JSON backup",
+  "restoreConfirmTitle": "Restore backup?",
+  "restoreConfirmBody": "All current expenses, trips, goals, debts and recurring rules will be replaced by the backup. This cannot be undone.",
+  "restoreAction": "Restore",
+  "backupSaved": "Backup saved",
+  "exportReport": "Export report",
+  "exportReportSubtitle": "CSV or PDF, per category or the full app",
+  "reportCovers": "Covers",
+  "reportPeriod": "Period",
+  "reportFormat": "Format",
+  "periodThisMonth": "This month",
+  "periodThisYear": "This year",
+  "periodAllTime": "All time",
+  "exportAction": "Export",
+  "reportExported": "Report exported",
+  "restoreDone": "Restored {count} records",
+  "@restoreDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreFailed": "Could not restore: {error}",
+  "@restoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "exportFailed": "Export failed: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

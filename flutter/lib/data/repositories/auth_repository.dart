@@ -82,25 +82,24 @@ class LocalAuthRepository {
     return _settings.getProfile();
   }
 
-  Future<String?> changePassword({
+  /// Changes the password. Returns null on success, otherwise the reason.
+  Future<ChangePasswordError?> changePassword({
     required int userId,
     required String currentPassword,
     required String newPassword,
   }) async {
-    if (newPassword.length < 6) {
-      return 'Password must be at least 6 characters.';
-    }
+    if (newPassword.length < 6) return ChangePasswordError.tooShort;
     final rows = await (_db.select(_db.userProfiles)
           ..where((p) => p.id.equals(userId))
           ..limit(1))
         .get();
-    if (rows.isEmpty) return 'Account not found.';
+    if (rows.isEmpty) return ChangePasswordError.notFound;
     final profile = rows.first;
     if (profile.isGoogleAccount || profile.passwordHash == null) {
-      return 'Google accounts use Google to sign in. Password cannot be changed here.';
+      return ChangePasswordError.googleAccount;
     }
     if (profile.passwordHash != _hashPassword(currentPassword)) {
-      return 'Current password is incorrect.';
+      return ChangePasswordError.wrongCurrent;
     }
     await (_db.update(_db.userProfiles)..where((p) => p.id.equals(userId)))
         .write(UserProfilesCompanion(
@@ -109,6 +108,8 @@ class LocalAuthRepository {
     return null;
   }
 }
+
+enum ChangePasswordError { tooShort, notFound, googleAccount, wrongCurrent }
 
 /// Wraps google_sign_in. Returns a [UserProfile]-compatible map.
 ///
@@ -217,19 +218,29 @@ class GoogleSignInFailure implements Exception {
   String toString() => message;
 }
 
+/// Why an on-device authentication attempt failed. The UI turns this into a
+/// localized message.
+enum BiometricFailure {
+  cancelled,
+  unsupported,
+  noHardware,
+  notEnrolled,
+  lockedOut,
+  passcodeNotSet,
+  unknown,
+}
+
 /// The outcome of an on-device authentication attempt.
-///
-/// [message] is safe to display to the user. Keeping it here means callers no
-/// longer have to turn every platform error into an indistinguishable `false`.
 class BiometricAuthResult {
-  const BiometricAuthResult._(this.isAuthenticated, this.message);
+  const BiometricAuthResult._(this.isAuthenticated, this.failure);
 
   const BiometricAuthResult.success() : this._(true, null);
 
-  const BiometricAuthResult.failure(String message) : this._(false, message);
+  const BiometricAuthResult.failure(BiometricFailure failure)
+      : this._(false, failure);
 
   final bool isAuthenticated;
-  final String? message;
+  final BiometricFailure? failure;
 }
 
 /// Wraps local_auth for biometric and Windows Hello authentication.
@@ -260,15 +271,15 @@ class BiometricRepository {
   /// Windows Hello does not allow apps to select biometrics only, so Windows
   /// may offer a configured PIN as well. Android and Apple platforms require a
   /// biometric here, matching the wording of this app's security setting.
-  Future<BiometricAuthResult> authenticate() async {
+  Future<BiometricAuthResult> authenticate({
+    String localizedReason = 'Authenticate to access your budget',
+  }) async {
     if (kIsWeb) {
-      return const BiometricAuthResult.failure(
-        'Device authentication is not supported in a web browser.',
-      );
+      return const BiometricAuthResult.failure(BiometricFailure.unsupported);
     }
     try {
       final authenticated = await _auth.authenticate(
-        localizedReason: 'Authenticate to access your budget',
+        localizedReason: localizedReason,
         options: AuthenticationOptions(
           biometricOnly: defaultTargetPlatform != TargetPlatform.windows,
           stickyAuth: true,
@@ -278,30 +289,28 @@ class BiometricRepository {
       );
       return authenticated
           ? const BiometricAuthResult.success()
-          : const BiometricAuthResult.failure('Authentication was cancelled.');
+          : const BiometricAuthResult.failure(BiometricFailure.cancelled);
     } on PlatformException catch (error) {
-      return BiometricAuthResult.failure(_messageFor(error.code));
+      return BiometricAuthResult.failure(_failureFor(error.code));
     } catch (_) {
-      return const BiometricAuthResult.failure(
-        'Could not start device authentication. Check your device security settings and try again.',
-      );
+      return const BiometricAuthResult.failure(BiometricFailure.unknown);
     }
   }
 
-  String _messageFor(String code) {
+  BiometricFailure _failureFor(String code) {
     switch (code.toLowerCase()) {
       case 'notavailable':
       case 'nobiometrichardware':
-        return 'No biometric hardware is available on this device.';
+        return BiometricFailure.noHardware;
       case 'notenrolled':
-        return 'Set up Face ID, fingerprint, or another biometric in your device settings first.';
+        return BiometricFailure.notEnrolled;
       case 'lockedout':
       case 'permanentlylockedout':
-        return 'Biometric authentication is locked. Unlock it in your device settings, then try again.';
+        return BiometricFailure.lockedOut;
       case 'passcodenotset':
-        return 'Set a device passcode before enabling biometric login.';
+        return BiometricFailure.passcodeNotSet;
       default:
-        return 'Device authentication could not be completed. Check your device security settings and try again.';
+        return BiometricFailure.unknown;
     }
   }
 }

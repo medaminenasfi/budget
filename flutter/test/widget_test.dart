@@ -3,9 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'package:smart_budget_manager/core/l10n.dart';
 import 'package:smart_budget_manager/data/repositories/budget_repository.dart';
 import 'package:smart_budget_manager/logic/budget_providers.dart';
-import 'package:smart_budget_manager/presentation/phase_three_widgets.dart';
+import 'package:smart_budget_manager/presentation/widgets/charts.dart';
+
+/// A localized app shell like the real one, in [locale].
+Widget localizedApp(Widget home, {Locale locale = const Locale('en')}) {
+  return ProviderScope(
+    child: MaterialApp(
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(body: home),
+    ),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,21 +95,35 @@ void main() {
             },
           ),
       ];
-      await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: SixMonthTrendChart(points: points))),
-      );
+      await tester.pumpWidget(localizedApp(SixMonthTrendChart(points: points)));
+      await tester.pumpAndSettle();
       expect(find.text('Six-month trend'), findsOneWidget);
-      // One legend label per tracked category type.
-      expect(find.text('monthly'), findsOneWidget);
-      expect(find.text('travel'), findsOneWidget);
+      // One localized legend label per tracked category type.
+      expect(find.text('Monthly Expenses'), findsOneWidget);
+      expect(find.text('Travel'), findsOneWidget);
+    });
+
+    testWidgets('is translated into French and Arabic (RTL)', (tester) async {
+      final points = [
+        TrendPoint(month: DateTime(2026, 1), totals: const {'monthly': 1000}),
+      ];
+      await tester.pumpWidget(localizedApp(SixMonthTrendChart(points: points),
+          locale: const Locale('fr')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tendance sur six mois'), findsOneWidget);
+      expect(find.text('Dépenses mensuelles'), findsOneWidget);
+
+      await tester.pumpWidget(localizedApp(SixMonthTrendChart(points: points),
+          locale: const Locale('ar')));
+      await tester.pumpAndSettle();
+      expect(find.text('اتجاه الأشهر الستة'), findsOneWidget);
+      final context = tester.element(find.byType(SixMonthTrendChart));
+      expect(Directionality.of(context), TextDirection.rtl);
     });
 
     testWidgets('renders nothing without points', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: SixMonthTrendChart(points: [])),
-        ),
-      );
+      await tester.pumpWidget(localizedApp(const SixMonthTrendChart(points: [])));
+      await tester.pumpAndSettle();
       expect(find.text('Six-month trend'), findsNothing);
     });
   });
