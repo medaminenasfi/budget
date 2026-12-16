@@ -123,7 +123,8 @@ void main() {
     });
 
     testWidgets('renders nothing without points', (tester) async {
-      await tester.pumpWidget(localizedApp(const SixMonthTrendChart(points: [])));
+      await tester
+          .pumpWidget(localizedApp(const SixMonthTrendChart(points: [])));
       await tester.pumpAndSettle();
       expect(find.text('Six-month trend'), findsNothing);
     });

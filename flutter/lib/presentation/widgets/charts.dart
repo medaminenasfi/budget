@@ -37,7 +37,7 @@ class _ChartCard extends StatelessWidget {
           LayoutBuilder(builder: (context, constraints) {
             final titleText = Text(title, style: context.text.titleSmall);
             if (trailing == null) return titleText;
-            if (constraints.maxWidth < 320) {
+            if (constraints.maxWidth < 280) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -63,7 +63,7 @@ class _ChartCard extends StatelessWidget {
 }
 
 /// Spending grouped by subcategory, largest first.
-List<MapEntry<String?, int>> _byCategory(List<BudgetTransaction> items) {
+List<MapEntry<String?, int>> spendingByCategory(List<BudgetTransaction> items) {
   final totals = <String?, int>{};
   for (final item in items) {
     final key = item.subcategory?.trim();
@@ -82,6 +82,15 @@ Color _seriesColor(String? subcategory, int index) {
 }
 
 /// Donut of spending by subcategory with a ranked legend.
+/// Spending per week of the month (days 1-7, 8-14, 15-21, 22-28, 29+).
+List<int> spendingByWeek(List<BudgetTransaction> items) {
+  final weeks = List<int>.filled(5, 0);
+  for (final item in items) {
+    weeks[weekOfMonthIndex(item.date)] += item.convertedAmountMinor;
+  }
+  return weeks;
+}
+
 class SpendingPieChart extends ConsumerWidget {
   const SpendingPieChart(
       {required this.items, this.embedded = false, super.key});
@@ -95,7 +104,7 @@ class SpendingPieChart extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final currency = ref.watch(appCurrencyProvider);
-    final entries = _byCategory(items);
+    final entries = spendingByCategory(items);
     final total = entries.fold<int>(0, (sum, e) => sum + e.value);
     if (entries.isEmpty || total <= 0) return const SizedBox.shrink();
     final palette = context.palette;
@@ -211,10 +220,7 @@ class WeeklySpendingBarChart extends ConsumerWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
     final currency = ref.watch(appCurrencyProvider);
-    final weeks = List<int>.filled(5, 0);
-    for (final item in items) {
-      weeks[weekOfMonthIndex(item.date)] += item.convertedAmountMinor;
-    }
+    final weeks = spendingByWeek(items);
     final maximum = weeks.fold<int>(0, (max, v) => v > max ? v : max);
     if (maximum <= 0) return const SizedBox.shrink();
     final primary = context.colors.primary;

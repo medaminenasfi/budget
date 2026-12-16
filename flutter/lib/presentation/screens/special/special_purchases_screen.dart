@@ -24,9 +24,11 @@ class SpecialPurchasesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: embedded ? null : AppBar(title: Text(l10n.specialPurchases)),
       body: summary.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (purchaseSummary) => items.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (list) {
@@ -61,11 +63,6 @@ class SpecialPurchasesScreen extends ConsumerWidget {
                   EmptyMessage(
                     l10n.noSpecialPurchases,
                     icon: Icons.shopping_bag_outlined,
-                    actionLabel: query.isEmpty ? l10n.addPurchase : null,
-                    onAction: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const AddSpecialPurchaseDialog(),
-                    ),
                   )
                 else
                   ...visible.map(
@@ -143,6 +140,7 @@ class AddSpecialPurchaseDialog extends ConsumerStatefulWidget {
 
 class _AddSpecialPurchaseDialogState
     extends ConsumerState<AddSpecialPurchaseDialog> {
+  bool showErrors = false;
   final titleController = TextEditingController();
   final amountController = TextEditingController();
   late String currency;
@@ -180,6 +178,7 @@ class _AddSpecialPurchaseDialogState
   Future<void> save() async {
     final amount = parseCurrencyMinor(amountController.text, currency);
     if (titleController.text.trim().isEmpty || amount == null || amount <= 0) {
+      setState(() => showErrors = true);
       return;
     }
     final repository = ref.read(budgetRepositoryProvider);
@@ -211,9 +210,8 @@ class _AddSpecialPurchaseDialogState
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(widget.initial == null
-          ? l10n.addSpecialPurchase
-          : l10n.editPurchase),
+      title: Text(
+          widget.initial == null ? l10n.addSpecialPurchase : l10n.editPurchase),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -221,7 +219,14 @@ class _AddSpecialPurchaseDialogState
           children: [
             TextField(
               controller: titleController,
-              decoration: InputDecoration(labelText: l10n.itemName),
+              decoration: InputDecoration(
+                labelText: l10n.itemName,
+                errorText: requiredFieldError(
+                    context, showErrors, titleController.text),
+              ),
+              onChanged: (_) {
+                if (showErrors) setState(() {});
+              },
             ),
             const SizedBox(height: 12),
             CurrencyDropdown(
@@ -234,8 +239,11 @@ class _AddSpecialPurchaseDialogState
             const SizedBox(height: 12),
             TextField(
               controller: amountController,
-              decoration:
-                  InputDecoration(labelText: l10n.targetPrice(currency)),
+              decoration: InputDecoration(
+                labelText: l10n.targetPrice(currency),
+                errorText: amountFieldError(
+                    context, showErrors, amountController.text, currency),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),

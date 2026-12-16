@@ -1157,4 +1157,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navSettings => 'Settings';
+
+  @override
+  String get preferences => 'Preferences';
+
+  @override
+  String get chooseCurrency => 'Choose display currency';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get fieldRequired => 'This field is required';
+
+  @override
+  String get enterValidAmount => 'Enter an amount greater than 0';
+
+  @override
+  String get demoSection => 'Demo';
+
+  @override
+  String get demoMode => 'Demo mode';
+
+  @override
+  String get demoModeSubtitle =>
+      'Explore the app with sample December 2026 data. Your own data stays untouched.';
+
+  @override
+  String get demoEnterTitle => 'Switch to demo data?';
+
+  @override
+  String get demoEnterBody =>
+      'The app will show a separate set of sample data. Your own data is kept safe and comes back when you turn demo mode off.';
+
+  @override
+  String get demoExitTitle => 'Leave demo mode?';
+
+  @override
+  String get demoExitBody =>
+      'You will go back to your own data. Changes made in demo mode stay in the demo data.';
+
+  @override
+  String get resetDemoData => 'Reset demo data';
+
+  @override
+  String get resetDemoDataSubtitle =>
+      'Restore the sample data to its original state';
+
+  @override
+  String get resetDemoConfirm =>
+      'Every change made in demo mode will be replaced with fresh sample data. Your own data is not affected.';
+
+  @override
+  String get demoDataRestored => 'Demo data restored';
+
+  @override
+  String get demoBadge => 'Demo data';
+
+  @override
+  String get turnOn => 'Turn on';
+
+  @override
+  String get turnOff => 'Turn off';
+
+  @override
+  String get reset => 'Reset';
 }

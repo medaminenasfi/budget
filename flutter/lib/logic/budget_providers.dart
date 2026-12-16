@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/notification_service.dart';
 import '../core/theme/app_theme.dart';
+import '../data/demo/demo_data.dart';
 import '../data/local/database.dart';
 import '../data/models/default_categories.dart';
 import '../data/repositories/backup_repository.dart';
@@ -19,8 +20,16 @@ import '../l10n/generated/app_localizations.dart';
 // Core infrastructure
 // ---------------------------------------------------------------------------
 
+/// SharedPreferences key remembering whether demo mode is on.
+const kDemoModeKey = 'demo_mode';
+
+/// True while the app shows the separate demo database. main() restores the
+/// saved value before the first frame.
+final demoModeProvider = StateProvider<bool>((ref) => false);
+
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final database = AppDatabase();
+  final database =
+      ref.watch(demoModeProvider) ? AppDatabase.demo() : AppDatabase();
   ref.onDispose(database.close);
   return database;
 });
@@ -28,6 +37,25 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 final budgetRepositoryProvider = Provider<BudgetRepository>((ref) {
   return BudgetRepository(ref.watch(databaseProvider));
 });
+
+final demoDataServiceProvider = Provider<DemoDataService>((ref) {
+  return DemoDataService(ref.watch(databaseProvider));
+});
+
+/// Switches between the user's data and the demo data. Neither database is
+/// modified except for seeding the demo one the first time.
+Future<void> setDemoMode(WidgetRef ref, bool enabled) async {
+  final prefs = await SharedPreferences.getInstance();
+  final userId = ref.read(currentUserProvider)?.id;
+  await prefs.setBool(kDemoModeKey, enabled);
+  ref.read(demoModeProvider.notifier).state = enabled;
+  if (enabled) {
+    await ref.read(demoDataServiceProvider).ensureSeeded(profileId: userId);
+  }
+  ref.read(appTabProvider.notifier).state = AppTab.home;
+  ref.read(currentUserProvider.notifier).state =
+      await ref.read(settingsRepositoryProvider).getProfile();
+}
 
 final backupRepositoryProvider = Provider<BackupRepository>((ref) {
   return BackupRepository(ref.watch(databaseProvider));
@@ -211,8 +239,7 @@ class _LocaleNotifier extends StateNotifier<String> {
   }
 }
 
-final appLocaleProvider =
-    StateNotifierProvider<_LocaleNotifier, String>((ref) {
+final appLocaleProvider = StateNotifierProvider<_LocaleNotifier, String>((ref) {
   return _LocaleNotifier();
 });
 
@@ -412,14 +439,14 @@ Future<void> _notifyCrossedThresholds(
       }
     }
     if (result.toNotify.isEmpty || !await areNotificationsEnabled()) return;
-    final l10n = lookupAppLocalizations(
-        Locale(prefs.getString('app_locale') ?? 'en'));
+    final l10n =
+        lookupAppLocalizations(Locale(prefs.getString('app_locale') ?? 'en'));
     await ref.read(notificationServiceProvider).showBudgetAlerts(
-          title: l10n.budgetAlerts,
-          lines: [
-            for (final alert in result.toNotify) budgetAlertLine(l10n, alert),
-          ],
-        );
+      title: l10n.budgetAlerts,
+      lines: [
+        for (final alert in result.toNotify) budgetAlertLine(l10n, alert),
+      ],
+    );
   } catch (_) {
     // Notifications are best-effort; never break the dashboard.
   }
@@ -427,9 +454,8 @@ Future<void> _notifyCrossedThresholds(
 
 /// "Monthly Expenses: 85% used" / "Trip to Paris: 102% used".
 String budgetAlertLine(AppLocalizations l10n, BudgetAlert alert) {
-  final name = alert.isMonthly
-      ? l10n.monthlyExpenses
-      : l10n.tripNamed(alert.tripName!);
+  final name =
+      alert.isMonthly ? l10n.monthlyExpenses : l10n.tripNamed(alert.tripName!);
   return '$name: ${l10n.percentUsed(alert.percentUsed)}';
 }
 
@@ -517,15 +543,24 @@ List<BudgetTransaction> filterTransactions(
 
 final filteredMonthlyExpensesProvider =
     FutureProvider.autoDispose<List<BudgetTransaction>>((ref) async {
+  // Watch the (auto-disposing) search and filter state before the first
+  // await: while this provider awaits, unwatched auto-dispose providers are
+  // disposed and the typed search text would be lost.
+  final query = ref.watch(monthlySearchProvider);
+  final subcategory = ref.watch(monthlyCategoryProvider);
+  final currency = ref.watch(monthlyCurrencyFilterProvider);
+  final minTndMinor = ref.watch(monthlyMinAmountProvider);
+  final maxTndMinor = ref.watch(monthlyMaxAmountProvider);
+  final dateRange = ref.watch(monthlyDateRangeProvider);
   final items = await ref.watch(monthlyExpensesProvider.future);
   return filterTransactions(
     items,
-    query: ref.watch(monthlySearchProvider),
-    subcategory: ref.watch(monthlyCategoryProvider),
-    currency: ref.watch(monthlyCurrencyFilterProvider),
-    minTndMinor: ref.watch(monthlyMinAmountProvider),
-    maxTndMinor: ref.watch(monthlyMaxAmountProvider),
-    dateRange: ref.watch(monthlyDateRangeProvider),
+    query: query,
+    subcategory: subcategory,
+    currency: currency,
+    minTndMinor: minTndMinor,
+    maxTndMinor: maxTndMinor,
+    dateRange: dateRange,
   );
 });
 
@@ -659,10 +694,16 @@ String formatTnd(int minorUnits) => formatAmount(minorUnits, 'TND');
 String currencySymbol(String currency) =>
     kCurrencySymbols[currency] ?? currency;
 
+/// Largest amount (in major units) a money field accepts.
+const double kMaxAmount = 1000000000;
+
 /// Parses user input ("12,5") into [currency] minor units.
 int? parseCurrencyMinor(String value, String currency) {
   final amount = double.tryParse(value.trim().replaceAll(',', '.'));
-  if (amount == null) return null;
+  // Reject NaN/Infinity and absurd values that cannot be stored as money.
+  if (amount == null || !amount.isFinite || amount.abs() > kMaxAmount) {
+    return null;
+  }
   return (amount * (currency == 'TND' ? 1000 : 100)).round();
 }
 

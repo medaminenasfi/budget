@@ -10,55 +10,67 @@ import 'package:flutter/services.dart';
 // ---------------------------------------------------------------------------
 
 abstract final class AppColors {
-  // Brand — deep teal.
-  static const primary = Color(0xFF176B65);
-  static const primaryDark = Color(0xFF104E4A);
-  static const primaryLight = Color(0xFFE3F1EE);
+  // Brand — indigo with a violet accent.
+  static const primary = Color(0xFF4F46E5);
+  static const primaryDark = Color(0xFF3730A3);
+  static const primaryLight = Color(0xFFEEF0FF);
+  static const accent = Color(0xFF7C3AED);
+
+  /// Hero cards (Home overview, Settings profile).
+  static const heroGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+  );
+  static const heroGradientDark = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF3B34B8), Color(0xFF5B2BB5)],
+  );
 
   // Light surfaces.
-  static const background = Color(0xFFF6F7F5);
+  static const background = Color(0xFFF4F5FA);
   static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFEEF2EF);
-  static const border = Color(0xFFE4E9E6);
+  static const surfaceAlt = Color(0xFFEFF1F7);
+  static const border = Color(0xFFE7E9F2);
 
   // Light text.
-  static const textPrimary = Color(0xFF202B29);
-  static const textSecondary = Color(0xFF78827F);
-  static const textMuted = Color(0xFFA0AAA6);
+  static const textPrimary = Color(0xFF151A30);
+  static const textSecondary = Color(0xFF6B7290);
+  static const textMuted = Color(0xFFA3A9C2);
 
   // Dark surfaces & text.
-  static const darkBackground = Color(0xFF0F1614);
-  static const darkSurface = Color(0xFF18211F);
-  static const darkSurfaceAlt = Color(0xFF212C29);
-  static const darkBorder = Color(0xFF2A3633);
-  static const darkPrimary = Color(0xFF5DBDB2);
-  static const darkTextPrimary = Color(0xFFE8EEEC);
-  static const darkTextSecondary = Color(0xFF9AA6A2);
-  static const darkTextMuted = Color(0xFF6E7A76);
+  static const darkBackground = Color(0xFF0B0E1A);
+  static const darkSurface = Color(0xFF151A2C);
+  static const darkSurfaceAlt = Color(0xFF1E2439);
+  static const darkBorder = Color(0xFF272E47);
+  static const darkPrimary = Color(0xFF8B93FF);
+  static const darkTextPrimary = Color(0xFFEDEFF7);
+  static const darkTextSecondary = Color(0xFF9CA3C0);
+  static const darkTextMuted = Color(0xFF666E8C);
 
   // Semantic.
-  static const success = Color(0xFF329B72);
-  static const warning = Color(0xFFE5A34B);
-  static const error = Color(0xFFD96868);
-  static const info = Color(0xFF5486B5);
+  static const success = Color(0xFF16A36A);
+  static const warning = Color(0xFFF59E0B);
+  static const error = Color(0xFFEF4444);
+  static const info = Color(0xFF3B82F6);
 
-  /// Category accents — muted so they help recognition without turning the
-  /// app into a rainbow.
-  static const monthly = Color(0xFF176B65);
-  static const special = Color(0xFF7D6BB3);
-  static const travel = Color(0xFF5486B5);
-  static const savings = Color(0xFFC8923E);
+  /// Category accents — clear and distinct, used for icons and bars.
+  static const monthly = Color(0xFF4F46E5);
+  static const special = Color(0xFFEC4899);
+  static const travel = Color(0xFF0EA5E9);
+  static const savings = Color(0xFFF59E0B);
 
-  /// Chart series, in order. Harmonised with the category accents.
+  /// Chart series, in order.
   static const chart = [
-    Color(0xFF176B65),
-    Color(0xFF5486B5),
-    Color(0xFFC8923E),
-    Color(0xFF7D6BB3),
-    Color(0xFFD9826A),
-    Color(0xFF4FA38A),
-    Color(0xFF8A9A5B),
-    Color(0xFFB0657F),
+    Color(0xFF4F46E5),
+    Color(0xFF0EA5E9),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
+    Color(0xFF10B981),
+    Color(0xFF8B5CF6),
+    Color(0xFFF97316),
+    Color(0xFF14B8A6),
   ];
 
   static Color forCategory(String type) {
@@ -94,8 +106,7 @@ abstract final class AppSpacing {
   /// Bottom padding for scrolling lists so a FAB never covers the last item.
   static const fabClearance = 96.0;
 
-  static const pagePadding =
-      EdgeInsets.fromLTRB(page, xs, page, fabClearance);
+  static const pagePadding = EdgeInsets.fromLTRB(page, xs, page, fabClearance);
 }
 
 abstract final class AppRadius {
@@ -116,19 +127,19 @@ abstract final class AppShadows {
           ? const []
           : [
               BoxShadow(
-                color: const Color(0xFF0E2A27).withAlpha(10),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
+                color: const Color(0xFF1E2350).withAlpha(9),
+                blurRadius: 14,
+                offset: const Offset(0, 2),
               ),
             ];
 
   static List<BoxShadow> raised(Brightness brightness) => [
         BoxShadow(
-          color: const Color(0xFF0E2A27)
-              .withAlpha(brightness == Brightness.dark ? 40 : 14),
-          blurRadius: 28,
-          offset: const Offset(0, 10),
-          spreadRadius: -6,
+          color: const Color(0xFF3B2FC9)
+              .withAlpha(brightness == Brightness.dark ? 40 : 38),
+          blurRadius: 24,
+          offset: const Offset(0, 12),
+          spreadRadius: -10,
         ),
       ];
 }
@@ -193,11 +204,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
     surface: AppColors.darkSurface,
     surfaceAlt: AppColors.darkSurfaceAlt,
     border: AppColors.darkBorder,
-    primarySoft: Color(0xFF1C3A36),
-    success: Color(0xFF52B98F),
-    warning: Color(0xFFEDB765),
-    error: Color(0xFFE58585),
-    info: Color(0xFF79A5D0),
+    primarySoft: Color(0xFF242A55),
+    success: Color(0xFF34D399),
+    warning: Color(0xFFFBBF24),
+    error: Color(0xFFF87171),
+    info: Color(0xFF60A5FA),
   );
 
   @override
@@ -289,14 +300,14 @@ ThemeData buildAppTheme(Brightness brightness) {
   final scheme = ColorScheme(
     brightness: brightness,
     primary: primary,
-    onPrimary: dark ? const Color(0xFF042420) : Colors.white,
+    onPrimary: dark ? const Color(0xFF0B0E1A) : Colors.white,
     primaryContainer: palette.primarySoft,
     onPrimaryContainer: dark ? AppColors.darkPrimary : AppColors.primaryDark,
-    secondary: dark ? const Color(0xFF8FB8B1) : AppColors.primaryDark,
+    secondary: AppColors.accent,
     onSecondary: Colors.white,
     secondaryContainer: palette.surfaceAlt,
     onSecondaryContainer: palette.textPrimary,
-    tertiary: AppColors.savings,
+    tertiary: AppColors.special,
     onTertiary: Colors.white,
     error: palette.error,
     onError: Colors.white,
@@ -317,7 +328,8 @@ ThemeData buildAppTheme(Brightness brightness) {
     onInverseSurface: dark ? AppColors.darkBackground : Colors.white,
   );
 
-  final text = AppTypography.textTheme(palette.textPrimary, palette.textSecondary);
+  final text =
+      AppTypography.textTheme(palette.textPrimary, palette.textSecondary);
   final buttonShape = RoundedRectangleBorder(borderRadius: AppRadius.medium);
   const buttonPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
 
@@ -384,8 +396,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: palette.surfaceAlt,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: inputBorder(Colors.transparent),
       enabledBorder: inputBorder(Colors.transparent),
       focusedBorder: inputBorder(primary, 1.5),
@@ -467,17 +478,17 @@ ThemeData buildAppTheme(Brightness brightness) {
                 ? primary
                 : palette.textSecondary,
           )),
-      labelTextStyle: WidgetStateProperty.resolveWith((states) =>
-          text.labelSmall?.copyWith(
-            fontSize: 11.5,
-            letterSpacing: 0,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800
-                : FontWeight.w600,
-            color: states.contains(WidgetState.selected)
-                ? primary
-                : palette.textSecondary,
-          )),
+      labelTextStyle:
+          WidgetStateProperty.resolveWith((states) => text.labelSmall?.copyWith(
+                fontSize: 11.5,
+                letterSpacing: 0,
+                fontWeight: states.contains(WidgetState.selected)
+                    ? FontWeight.w800
+                    : FontWeight.w600,
+                color: states.contains(WidgetState.selected)
+                    ? primary
+                    : palette.textSecondary,
+              )),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.surface,
@@ -505,7 +516,8 @@ ThemeData buildAppTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: scheme.inverseSurface,
-      contentTextStyle: text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
+      contentTextStyle:
+          text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
@@ -537,7 +549,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected) ? Colors.white : palette.textMuted),
+          states.contains(WidgetState.selected)
+              ? Colors.white
+              : palette.textMuted),
       trackColor: WidgetStateProperty.resolveWith((states) =>
           states.contains(WidgetState.selected) ? primary : palette.surfaceAlt),
       trackOutlineColor: WidgetStateProperty.resolveWith((states) =>

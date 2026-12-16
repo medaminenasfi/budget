@@ -30,14 +30,13 @@ class TravelScreen extends ConsumerWidget {
     return Scaffold(
       appBar: embedded ? null : AppBar(title: Text(l10n.travel)),
       body: trips.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (list) => list.isEmpty
             ? EmptyMessage(
                 l10n.noTripsHint,
                 icon: Icons.flight_takeoff_rounded,
-                actionLabel: l10n.addTrip,
-                onAction: addTrip,
               )
             : ListView.separated(
                 padding: AppSpacing.pagePadding,
@@ -136,22 +135,33 @@ class _TripCard extends StatelessWidget {
                   children: [
                     Text(trip.destination,
                         style: context.text.titleMedium,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.tripDates(
-                          shortDate(trip.startDate), shortDate(trip.endDate)),
-                      style: context.text.bodySmall,
+                    const SizedBox(height: 4),
+                    // Dates and status share a wrapping line so the title
+                    // keeps the full width on narrow screens.
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          l10n.tripDates(shortDate(trip.startDate),
+                              shortDate(trip.endDate)),
+                          style: context.text.bodySmall,
+                        ),
+                        if (active || finished)
+                          StatusPill(
+                            label: active ? l10n.inProgress : l10n.completed,
+                            color: active
+                                ? AppColors.travel
+                                : palette.textSecondary,
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              if (active || finished)
-                StatusPill(
-                  label: active ? l10n.inProgress : l10n.completed,
-                  color: active ? AppColors.travel : palette.textSecondary,
-                ),
               IconButton(
                 tooltip: l10n.editTrip,
                 visualDensity: VisualDensity.compact,
@@ -212,6 +222,7 @@ class AddTripDialog extends ConsumerStatefulWidget {
 }
 
 class _AddTripDialogState extends ConsumerState<AddTripDialog> {
+  bool showErrors = false;
   final destinationController = TextEditingController();
   final budgetController = TextEditingController();
   DateTime startDate = DateTime.now();
@@ -254,6 +265,7 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
     if (destinationController.text.trim().isEmpty ||
         budget == null ||
         budget <= 0) {
+      setState(() => showErrors = true);
       return;
     }
     final repository = ref.read(budgetRepositoryProvider);
@@ -292,12 +304,23 @@ class _AddTripDialogState extends ConsumerState<AddTripDialog> {
           children: [
             TextField(
               controller: destinationController,
-              decoration: InputDecoration(labelText: l10n.destination),
+              decoration: InputDecoration(
+                labelText: l10n.destination,
+                errorText: requiredFieldError(
+                    context, showErrors, destinationController.text),
+              ),
+              onChanged: (_) {
+                if (showErrors) setState(() {});
+              },
             ),
             const SizedBox(height: 12),
             TextField(
               controller: budgetController,
-              decoration: InputDecoration(labelText: l10n.budgetIn('TND')),
+              decoration: InputDecoration(
+                labelText: l10n.budgetIn('TND'),
+                errorText: amountFieldError(
+                    context, showErrors, budgetController.text, 'TND'),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
@@ -365,9 +388,11 @@ class TripDetailsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(trip.destination)),
       body: budget.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (tripBudget) => expenses.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (items) {
@@ -431,8 +456,7 @@ class TripDetailsScreen extends ConsumerWidget {
                       child: AppCard(
                         margin: const EdgeInsets.only(bottom: AppSpacing.xs),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm),
+                            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                         onTap: () => showDialog<void>(
                           context: context,
                           builder: (_) => AddTravelExpenseDialog(
@@ -519,6 +543,7 @@ class AddTravelExpenseDialog extends ConsumerStatefulWidget {
 
 class _AddTravelExpenseDialogState
     extends ConsumerState<AddTravelExpenseDialog> {
+  bool showErrors = false;
   final titleController = TextEditingController();
   final amountController = TextEditingController();
   String category = kTravelSubcategories.first;
@@ -564,6 +589,7 @@ class _AddTravelExpenseDialogState
   Future<void> save() async {
     final amount = parseCurrencyMinor(amountController.text, currency);
     if (titleController.text.trim().isEmpty || amount == null || amount <= 0) {
+      setState(() => showErrors = true);
       return;
     }
     final repository = ref.read(budgetRepositoryProvider);
@@ -615,7 +641,14 @@ class _AddTravelExpenseDialogState
           children: [
             TextField(
               controller: titleController,
-              decoration: InputDecoration(labelText: l10n.titleLabel),
+              decoration: InputDecoration(
+                labelText: l10n.titleLabel,
+                errorText: requiredFieldError(
+                    context, showErrors, titleController.text),
+              ),
+              onChanged: (_) {
+                if (showErrors) setState(() {});
+              },
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -640,7 +673,11 @@ class _AddTravelExpenseDialogState
             const SizedBox(height: 12),
             TextField(
               controller: amountController,
-              decoration: InputDecoration(labelText: l10n.amountIn(currency)),
+              decoration: InputDecoration(
+                labelText: l10n.amountIn(currency),
+                errorText: amountFieldError(
+                    context, showErrors, amountController.text, currency),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),

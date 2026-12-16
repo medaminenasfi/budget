@@ -6,7 +6,7 @@ A local-first personal finance app built with **Flutter** — track monthly expe
 
 - **4 categories** — Monthly Expenses, Special Purchases, Travel, Savings, in a floating bottom bar: Home, Expenses, Plans (purchases · travel · savings) and Settings
 - **Multi-currency** — TND base currency with exchange-rate conversion (per-transaction rate lock-in)
-- **Charts** — pie (spend by subcategory), bar (spend per week of the month), and a 6-month trend line on the dashboard
+- **Charts** — donut (spend by subcategory) and bar (spend per week of the month) on Monthly Expenses and trips
 - **Search & filters** — text, subcategory, currency, amount range (TND) and date range on monthly expenses
 - **Recurring rules** — bills/subscriptions auto-insert into Monthly Expenses (or a trip / special purchase), and auto-save rules add contributions to savings goals
 - **Budget alerts** — OS notifications when the monthly budget or a trip budget crosses the warning threshold (adjustable, default 80%) or 100%; each level notifies once
@@ -15,9 +15,10 @@ A local-first personal finance app built with **Flutter** — track monthly expe
 - **Auth & app lock** — local account, Google Sign-In, and an app lock with a PIN (salted hash in secure storage) and/or biometrics, re-locking after 30 s in the background
 - **Localization** — English, French, and Arabic (RTL) via `.arb` files (`flutter gen-l10n`)
 - **Dark mode** — light / dark / system, persisted across restarts
-- **Design system** — deep-teal theme, Manrope font (bundled, OFL), shared components in `lib/core/theme/app_theme.dart` and `lib/presentation/widgets/ui_kit.dart`
+- **Design system** — indigo/violet theme, Manrope font (bundled, OFL), shared components in `lib/core/theme/app_theme.dart` and `lib/presentation/widgets/ui_kit.dart`
 - **Backup & restore** — export all money data to a JSON file and restore it (replaces current data; accounts, settings and receipt photos are not included)
 - **Reports** — CSV or PDF export for one category or the full app, for this month, this year or all time (Settings → Data)
+- **Demo mode** — Settings → Demo shows a fictional December 2026 scenario (TND) from a separate database file (`smart_budget_demo.sqlite`); your own data is never read or changed, and *Reset demo data* restores the sample set
 
 ## Tech Stack
 
@@ -45,11 +46,27 @@ Regenerate localization files after editing `.arb` files:
 flutter gen-l10n
 ```
 
-Run the tests (repository, migration, provider logic and widget tests):
+Run the tests (unit, widget and user-journey tests, all on in-memory databases):
 
 ```bash
 flutter test
 ```
+
+Run the user journeys on a device or emulator:
+
+```bash
+flutter test integration_test/journeys_test.dart -d <device-id>
+```
+
+Capture the visual QA screenshot tour (saved to `reports/screenshots/<size>/`):
+
+```bash
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/screenshot_tour_test.dart \
+  --dart-define=QA_SIZE=390x844 -d <device-id>
+```
+
+The latest QA results are in [flutter/reports/QA_REPORT.md](flutter/reports/QA_REPORT.md).
 
 Regenerate drift database code after editing `lib/data/local/database.dart`:
 

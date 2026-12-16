@@ -152,39 +152,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           return SafeArea(
             child: Column(
               children: [
-            // Progress indicator
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-              child: Row(
-                children: List.generate(2, (i) {
-                  return Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      height: 4,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: i <= _page
-                            ? theme.colorScheme.primary
-                            : context.palette.surfaceAlt,
-                      ),
-                    ),
-                  );
-                }),
-              ),
+                // Progress indicator
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                  child: Row(
+                    children: List.generate(2, (i) {
+                      return Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(2),
+                            color: i <= _page
+                                ? theme.colorScheme.primary
+                                : context.palette.surfaceAlt,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _buildAccountStep(theme),
+                      _buildPreferencesStep(theme),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _buildAccountStep(theme),
-                  _buildPreferencesStep(theme),
-                ],
-              ),
-            ),
-          ],
-        ),
           );
         },
       ),
@@ -242,9 +242,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   _obscurePassword
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
-                  color:                        _obscurePassword
-                            ? subtleTextColor(context)
-                            : theme.colorScheme.primary,
+                  color: _obscurePassword
+                      ? subtleTextColor(context)
+                      : theme.colorScheme.primary,
                 ),
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
@@ -261,7 +261,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: context.palette.error, size: 18),
+                  Icon(Icons.error_outline,
+                      color: context.palette.error, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Text(_error!,
@@ -277,7 +278,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: FilledButton(
               onPressed: _loading ? null : _nextPage,
               child: Text(context.l10n.continueLabel,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
           const SizedBox(height: 16),
@@ -286,8 +288,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               const Expanded(child: Divider()),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child:
-                    Text(context.l10n.or, style: TextStyle(color: subtleTextColor(context))),
+                child: Text(context.l10n.or,
+                    style: TextStyle(color: subtleTextColor(context))),
               ),
               const Expanded(child: Divider()),
             ],
@@ -371,7 +373,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: context.palette.error, size: 18),
+                  Icon(Icons.error_outline,
+                      color: context.palette.error, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Text(_error!,
@@ -534,140 +537,142 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           return SafeArea(
             child: Center(
               child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Icon(Icons.savings_outlined,
-                        color: Colors.white, size: 40),
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Text(context.l10n.welcomeBack,
-                    style: theme.textTheme.headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                Text(context.l10n.signInToYourBudget,
-                    style: theme.textTheme.bodyLarge
-                        ?.copyWith(color: subtleTextColor(context))),
-                const SizedBox(height: 32),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.email,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _passwordCtrl,
-                  obscureText: _obscure,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.password,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscure
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color:                        _obscure
-                            ? subtleTextColor(context)
-                            : theme.colorScheme.primary,
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Icon(Icons.savings_outlined,
+                            color: Colors.white, size: 40),
                       ),
-                      onPressed: () =>
-                          setState(() => _obscure = !_obscure),
                     ),
-                  ),
-                  onSubmitted: (_) => _login(),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: context.palette.error.withAlpha(25),
-                      borderRadius: BorderRadius.circular(8),
+                    const SizedBox(height: 28),
+                    Text(context.l10n.welcomeBack,
+                        style: theme.textTheme.headlineMedium
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text(context.l10n.signInToYourBudget,
+                        style: theme.textTheme.bodyLarge
+                            ?.copyWith(color: subtleTextColor(context))),
+                    const SizedBox(height: 32),
+                    TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.email,
+                        prefixIcon: const Icon(Icons.email_outlined),
+                      ),
                     ),
-                    child: Row(
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscure,
+                      decoration: InputDecoration(
+                        labelText: context.l10n.password,
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            color: _obscure
+                                ? subtleTextColor(context)
+                                : theme.colorScheme.primary,
+                          ),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                      onSubmitted: (_) => _login(),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: context.palette.error.withAlpha(25),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.error_outline,
+                                color: context.palette.error, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(_error!,
+                                    style: TextStyle(
+                                        color: context.palette.error))),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: _loading ? null : _login,
+                        child: _loading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white))
+                            : Text(context.l10n.signIn,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
+                    Row(
                       children: [
-                        Icon(Icons.error_outline, color: context.palette.error, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: Text(_error!,
-                                style: TextStyle(color: context.palette.error))),
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(context.l10n.or,
+                              style:
+                                  TextStyle(color: subtleTextColor(context))),
+                        ),
+                        const Expanded(child: Divider()),
                       ],
                     ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _loading ? null : _login,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : Text(context.l10n.signIn,
-                            style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(context.l10n.or,
-                          style: TextStyle(color: subtleTextColor(context))),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: OutlinedButton.icon(
+                        onPressed: _loading ? null : _googleLogin,
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: context.palette.border),
+                          backgroundColor: surfaceCardColor(context),
+                        ),
+                        icon: const GoogleGIcon(),
+                        label: Text(context.l10n.continueWithGoogle,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w500)),
+                      ),
                     ),
-                    const Expanded(child: Divider()),
+                    const SizedBox(height: 24),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                              builder: (_) => const OnboardingScreen()),
+                        ),
+                        child: Text(context.l10n.noAccountSignUp),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton.icon(
-                    onPressed: _loading ? null : _googleLogin,
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: context.palette.border),
-                      backgroundColor: surfaceCardColor(context),
-                    ),
-                    icon: const GoogleGIcon(),
-                    label: Text(context.l10n.continueWithGoogle,
-                        style: const TextStyle(fontWeight: FontWeight.w500)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Center(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                          builder: (_) => const OnboardingScreen()),
-                    ),
-                    child: Text(context.l10n.noAccountSignUp),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
           );
         },
       ),
@@ -697,8 +702,8 @@ class BiometricSetupScreen extends ConsumerWidget {
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(
-                  biometricFailureMessage(context.l10n, result.failure))),
+              content:
+                  Text(biometricFailureMessage(context.l10n, result.failure))),
         );
         return;
       }
@@ -738,8 +743,7 @@ class BiometricSetupScreen extends ConsumerWidget {
               Text(
                 context.l10n.biometricSetupBody,
                 style: theme.textTheme.bodyLarge
-                    ?.copyWith(
-                        color: subtleTextColor(context), height: 1.5),
+                    ?.copyWith(color: subtleTextColor(context), height: 1.5),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),

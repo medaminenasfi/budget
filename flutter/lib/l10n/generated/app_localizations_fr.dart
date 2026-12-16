@@ -1161,4 +1161,69 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get navSettings => 'Réglages';
+
+  @override
+  String get preferences => 'Préférences';
+
+  @override
+  String get chooseCurrency => 'Choisir la devise d\'affichage';
+
+  @override
+  String get themeSystem => 'Système';
+
+  @override
+  String get fieldRequired => 'Ce champ est obligatoire';
+
+  @override
+  String get enterValidAmount => 'Saisissez un montant supérieur à 0';
+
+  @override
+  String get demoSection => 'Démo';
+
+  @override
+  String get demoMode => 'Mode démo';
+
+  @override
+  String get demoModeSubtitle =>
+      'Explorez l’application avec des données d’exemple de décembre 2026. Vos données restent intactes.';
+
+  @override
+  String get demoEnterTitle => 'Passer aux données de démo ?';
+
+  @override
+  String get demoEnterBody =>
+      'L’application affichera un jeu de données d’exemple séparé. Vos données sont conservées et reviennent quand vous désactivez le mode démo.';
+
+  @override
+  String get demoExitTitle => 'Quitter le mode démo ?';
+
+  @override
+  String get demoExitBody =>
+      'Vous retrouverez vos propres données. Les modifications faites en mode démo restent dans les données de démo.';
+
+  @override
+  String get resetDemoData => 'Réinitialiser la démo';
+
+  @override
+  String get resetDemoDataSubtitle =>
+      'Restaurer les données d’exemple d’origine';
+
+  @override
+  String get resetDemoConfirm =>
+      'Toutes les modifications faites en mode démo seront remplacées par des données d’exemple neuves. Vos données ne sont pas concernées.';
+
+  @override
+  String get demoDataRestored => 'Données de démo restaurées';
+
+  @override
+  String get demoBadge => 'Données démo';
+
+  @override
+  String get turnOn => 'Activer';
+
+  @override
+  String get turnOff => 'Désactiver';
+
+  @override
+  String get reset => 'Réinitialiser';
 }

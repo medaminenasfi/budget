@@ -125,7 +125,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     if (result.isAuthenticated) {
       _unlock();
     } else {
-      setState(() => _error = biometricFailureMessage(context.l10n, result.failure));
+      setState(
+          () => _error = biometricFailureMessage(context.l10n, result.failure));
     }
   }
 
@@ -172,6 +173,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   }
 
   Future<void> _signOut() async {
+    if (ref.read(demoModeProvider)) await setDemoMode(ref, false);
     await ref.read(googleAuthRepositoryProvider).signOut();
     await ref.read(localAuthRepositoryProvider).logout();
     ref.read(currentUserProvider.notifier).state = null;
@@ -188,9 +190,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final theme = Theme.of(context);
     final pinEnabled = ref.watch(pinEnabledProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
-    final secondsLeft = _blocked
-        ? _blockedUntil!.difference(DateTime.now()).inSeconds + 1
-        : 0;
+    final secondsLeft =
+        _blocked ? _blockedUntil!.difference(DateTime.now()).inSeconds + 1 : 0;
 
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -270,9 +271,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: _signOut,
-                    child: Text(pinEnabled
-                        ? l10n.forgotPinSignOut
-                        : l10n.signOut),
+                    child:
+                        Text(pinEnabled ? l10n.forgotPinSignOut : l10n.signOut),
                   ),
                 ],
               ),
@@ -311,7 +311,8 @@ class _Keypad extends StatelessWidget {
           ),
         );
     Widget digit(String value) => key(
-        Text(value, style: const TextStyle(fontSize: 22)), () => onDigit(value));
+        Text(value, style: const TextStyle(fontSize: 22)),
+        () => onDigit(value));
     // Digits keep their usual layout in every language.
     return Directionality(
       textDirection: TextDirection.ltr,

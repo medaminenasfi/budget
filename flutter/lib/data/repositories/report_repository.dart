@@ -142,7 +142,7 @@ class ReportRepository {
     ].join(' ');
     final totalTnd = rows.fold<double>(
         0, (sum, row) => sum + (double.tryParse(row[8]) ?? 0));
-    const teal = PdfColor.fromInt(0xFF176B65);
+    const teal = PdfColor.fromInt(0xFF4F46E5);
 
     final doc = pw.Document(title: title);
     doc.addPage(pw.MultiPage(
@@ -170,7 +170,8 @@ class ReportRepository {
             cellStyle: const pw.TextStyle(fontSize: 8),
             rowDecoration: const pw.BoxDecoration(
                 border: pw.Border(
-                    bottom: pw.BorderSide(color: PdfColors.grey300, width: .5))),
+                    bottom:
+                        pw.BorderSide(color: PdfColors.grey300, width: .5))),
           ),
         pw.SizedBox(height: 10),
         pw.Text(

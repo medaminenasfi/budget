@@ -46,9 +46,11 @@ class MonthlyExpensesScreen extends ConsumerWidget {
         ],
       ),
       body: summary.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (monthlySummary) => expenses.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (items) => ListView(
@@ -101,8 +103,6 @@ class MonthlyExpensesScreen extends ConsumerWidget {
                 EmptyMessage(
                   l10n.noExpensesYet,
                   icon: Icons.receipt_long_outlined,
-                  actionLabel: hasFilters ? null : l10n.addExpense,
-                  onAction: addExpense,
                 )
               else
                 ..._groupByDay(context, items),
@@ -121,7 +121,8 @@ class MonthlyExpensesScreen extends ConsumerWidget {
 
   /// Day headers ("Today", "Yesterday", date) with that day's expenses in
   /// one grouped card.
-  List<Widget> _groupByDay(BuildContext context, List<BudgetTransaction> items) {
+  List<Widget> _groupByDay(
+      BuildContext context, List<BudgetTransaction> items) {
     final l10n = context.l10n;
     final groups = <DateTime, List<BudgetTransaction>>{};
     for (final item in items) {
@@ -165,8 +166,7 @@ class MonthlyExpensesScreen extends ConsumerWidget {
           child: Column(
             children: [
               for (var i = 0; i < entry.value.length; i++) ...[
-                if (i > 0)
-                  const Divider(indent: 72, endIndent: AppSpacing.md),
+                if (i > 0) const Divider(indent: 72, endIndent: AppSpacing.md),
                 _ExpenseTile(item: entry.value[i]),
               ],
             ],
@@ -304,8 +304,8 @@ class _MonthSelector extends ConsumerWidget {
           IconButton(
             tooltip: MaterialLocalizations.of(context).previousMonthTooltip,
             icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => _go(
-                ref, DateTime(selectedMonth.year, selectedMonth.month - 1)),
+            onPressed: () =>
+                _go(ref, DateTime(selectedMonth.year, selectedMonth.month - 1)),
           ),
           Expanded(
             child: InkWell(
@@ -322,7 +322,8 @@ class _MonthSelector extends ConsumerWidget {
                     Icon(Icons.calendar_month_outlined,
                         size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    AnimatedSwitcher(
+                    Flexible(
+                        child: AnimatedSwitcher(
                       duration: AppMotion.fast,
                       transitionBuilder: (child, animation) => FadeTransition(
                         opacity: animation,
@@ -338,8 +339,10 @@ class _MonthSelector extends ConsumerWidget {
                         monthYearLabel(context, selectedMonth),
                         key: ValueKey(selectedMonth),
                         style: context.text.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
+                    )),
                     Icon(Icons.expand_more_rounded,
                         size: 20, color: context.palette.textSecondary),
                   ],
@@ -352,8 +355,8 @@ class _MonthSelector extends ConsumerWidget {
             icon: const Icon(Icons.chevron_right_rounded),
             onPressed: isCurrentOrFuture
                 ? null
-                : () => _go(ref,
-                    DateTime(selectedMonth.year, selectedMonth.month + 1)),
+                : () => _go(
+                    ref, DateTime(selectedMonth.year, selectedMonth.month + 1)),
           ),
         ],
       ),
@@ -675,6 +678,7 @@ class AddExpenseDialog extends ConsumerStatefulWidget {
 }
 
 class _AddExpenseDialogState extends ConsumerState<AddExpenseDialog> {
+  bool showErrors = false;
   final titleController = TextEditingController();
   final amountController = TextEditingController();
   late String currency;
@@ -723,6 +727,7 @@ class _AddExpenseDialogState extends ConsumerState<AddExpenseDialog> {
     if (titleController.text.trim().isEmpty ||
         amountMinor == null ||
         amountMinor <= 0) {
+      setState(() => showErrors = true);
       return;
     }
     final repository = ref.read(budgetRepositoryProvider);
@@ -773,7 +778,14 @@ class _AddExpenseDialogState extends ConsumerState<AddExpenseDialog> {
           children: [
             TextField(
               controller: titleController,
-              decoration: InputDecoration(labelText: l10n.titleLabel),
+              decoration: InputDecoration(
+                labelText: l10n.titleLabel,
+                errorText: requiredFieldError(
+                    context, showErrors, titleController.text),
+              ),
+              onChanged: (_) {
+                if (showErrors) setState(() {});
+              },
               textCapitalization: TextCapitalization.sentences,
             ),
             const SizedBox(height: 12),
@@ -802,7 +814,11 @@ class _AddExpenseDialogState extends ConsumerState<AddExpenseDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: amountController,
-              decoration: InputDecoration(labelText: l10n.amountIn(currency)),
+              decoration: InputDecoration(
+                labelText: l10n.amountIn(currency),
+                errorText: amountFieldError(
+                    context, showErrors, amountController.text, currency),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
@@ -849,6 +865,7 @@ class SetBudgetDialog extends ConsumerStatefulWidget {
 }
 
 class _SetBudgetDialogState extends ConsumerState<SetBudgetDialog> {
+  bool showErrors = false;
   final amountController = TextEditingController();
 
   @override
@@ -874,7 +891,10 @@ class _SetBudgetDialogState extends ConsumerState<SetBudgetDialog> {
 
   Future<void> save() async {
     final amount = parseTnd(amountController.text);
-    if (amount == null || amount <= 0) return;
+    if (amount == null || amount <= 0) {
+      setState(() => showErrors = true);
+      return;
+    }
     await ref.read(budgetRepositoryProvider).setMonthlyBudget(
           amountMinor: amount,
           period: ref.read(selectedMonthProvider),
@@ -898,8 +918,15 @@ class _SetBudgetDialogState extends ConsumerState<SetBudgetDialog> {
           TextField(
             controller: amountController,
             autofocus: true,
-            decoration: InputDecoration(labelText: l10n.budgetIn('TND')),
+            decoration: InputDecoration(
+              labelText: l10n.budgetIn('TND'),
+              errorText: amountFieldError(
+                  context, showErrors, amountController.text, 'TND'),
+            ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) {
+              if (showErrors) setState(() {});
+            },
           ),
         ],
       ),

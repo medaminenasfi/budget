@@ -34,6 +34,13 @@ int convertFromTndMinor(int tndMinor, String currency, double rate) {
 /// 8-14 → 1, 15-21 → 2, 22-28 → 3, 29+ → 4.
 int weekOfMonthIndex(DateTime date) => ((date.day - 1) ~/ 7).clamp(0, 4);
 
+/// Dates in [period]'s calendar month: from the 1st at 00:00 up to, but not
+/// including, the 1st of the next month (BETWEEN would count that instant in
+/// both months).
+Expression<bool> _inMonth(GeneratedColumn<DateTime> date, DateTime period) =>
+    date.isBiggerOrEqualValue(DateTime(period.year, period.month)) &
+    date.isSmallerThanValue(DateTime(period.year, period.month + 1));
+
 class CategorySummary {
   const CategorySummary({
     required this.category,
@@ -146,10 +153,7 @@ class BudgetRepository {
             ..where(
               (transaction) =>
                   transaction.categoryId.equals(category.id) &
-                  transaction.date.isBetweenValues(
-                    DateTime(period.year, period.month),
-                    DateTime(period.year, period.month + 1),
-                  ),
+                  _inMonth(transaction.date, period),
             ))
           .get();
       summaries.add(CategorySummary(
@@ -160,8 +164,8 @@ class BudgetRepository {
                 0,
                 (total, budget) => total + budget.amountMinor,
               ),
-        spentMinor: transactions.fold(
-            0, (total, transaction) => total + transaction.convertedAmountMinor),
+        spentMinor: transactions.fold(0,
+            (total, transaction) => total + transaction.convertedAmountMinor),
       ));
     }
     return summaries;
@@ -192,8 +196,11 @@ class BudgetRepository {
         ));
       }
     }
+    final today = DateTime(period.year, period.month, period.day);
     for (final trip in await tripsWithProgress()) {
       if (trip.budgetMinor <= 0) continue;
+      // A finished trip's budget can no longer be acted on: no alert.
+      if (trip.trip.endDate.isBefore(today)) continue;
       final percent = (trip.spentMinor * 100 / trip.budgetMinor).round();
       if (percent >= warnPercent) {
         alerts.add(BudgetAlert(
@@ -273,10 +280,7 @@ class BudgetRepository {
     return (database.select(database.budgetTransactions)
           ..where((transaction) =>
               transaction.categoryId.equals(category.id) &
-              transaction.date.isBetweenValues(
-                DateTime(period.year, period.month),
-                DateTime(period.year, period.month + 1),
-              ))
+              _inMonth(transaction.date, period))
           ..orderBy([(transaction) => OrderingTerm.desc(transaction.date)]))
         .get();
   }
@@ -508,8 +512,8 @@ class BudgetRepository {
             ..limit(1))
           .get();
       final expenses = await travelExpenses(trip.id);
-      final spent = expenses.fold<int>(
-          0, (sum, item) => sum + item.convertedAmountMinor);
+      final spent =
+          expenses.fold<int>(0, (sum, item) => sum + item.convertedAmountMinor);
       result.add(TripProgress(
         trip: trip,
         budgetMinor: budgetRows.isEmpty ? 0 : budgetRows.first.amountMinor,
@@ -534,7 +538,7 @@ class BudgetRepository {
             periodYear: startDate.year,
             periodStart: startDate,
             periodEnd: Value(endDate),
-            scopeId: Value(startDate.microsecondsSinceEpoch),
+            scopeId: Value(await _freeTripScope(category.id, startDate)),
           ),
         );
     await database.into(database.trips).insert(
@@ -545,6 +549,26 @@ class BudgetRepository {
             budgetId: budgetId,
           ),
         );
+  }
+
+  /// A budget scope for a new trip that no other budget of the same month
+  /// uses. Trips starting on the same day would otherwise collide on the
+  /// unique (category, month, year, scope) index.
+  Future<int> _freeTripScope(int categoryId, DateTime startDate) async {
+    var scope = startDate.microsecondsSinceEpoch;
+    if (scope == 0) scope = 1; // 0 is the category-wide budget
+    final taken = (await (database.select(database.budgets)
+              ..where((budget) =>
+                  budget.categoryId.equals(categoryId) &
+                  budget.periodMonth.equals(startDate.month) &
+                  budget.periodYear.equals(startDate.year)))
+            .get())
+        .map((budget) => budget.scopeId)
+        .toSet();
+    while (taken.contains(scope)) {
+      scope++;
+    }
+    return scope;
   }
 
   Future<List<BudgetTransaction>> travelExpenses(int tripId) {
@@ -903,9 +927,7 @@ class BudgetRepository {
         ),
       );
     }
-    if (recordAsExpenseTitle != null &&
-        debt.direction == 'i_owe' &&
-        paid > 0) {
+    if (recordAsExpenseTitle != null && debt.direction == 'i_owe' && paid > 0) {
       await addMonthlyExpense(
         title: recordAsExpenseTitle,
         subcategory: 'Other',

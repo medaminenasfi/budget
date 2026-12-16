@@ -179,14 +179,15 @@ class _NavButton extends StatelessWidget {
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: selected ? palette.primarySoft : Colors.transparent,
+              color: selected ? primary : Colors.transparent,
               borderRadius: AppRadius.large,
             ),
             child: selected
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(item.selectedIcon, color: primary, size: 22),
+                      Icon(item.selectedIcon,
+                          color: context.colors.onPrimary, size: 22),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -194,8 +195,8 @@ class _NavButton extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.fade,
                           softWrap: false,
-                          style:
-                              context.text.labelLarge?.copyWith(color: primary),
+                          style: context.text.labelLarge
+                              ?.copyWith(color: context.colors.onPrimary),
                         ),
                       ),
                     ],

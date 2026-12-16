@@ -78,8 +78,8 @@ class SettingsRepository {
 
   Future<void> setPin(String pin) async {
     final random = Random.secure();
-    final salt = base64Url.encode(
-        List<int>.generate(16, (_) => random.nextInt(256)));
+    final salt =
+        base64Url.encode(List<int>.generate(16, (_) => random.nextInt(256)));
     await _secureStorage.write(key: _pinSaltKey, value: salt);
     await _secureStorage.write(key: _pinHashKey, value: _hashPin(pin, salt));
   }

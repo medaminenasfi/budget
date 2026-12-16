@@ -94,8 +94,7 @@ class BackupRepository {
             _fromJson(table, Map<String, dynamic>.from(row as Map)),
         ];
       } catch (e) {
-        throw BackupFormatException(
-            'Bad row in ${table.actualTableName}: $e');
+        throw BackupFormatException('Bad row in ${table.actualTableName}: $e');
       }
     }
 

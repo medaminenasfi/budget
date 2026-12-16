@@ -31,7 +31,8 @@ void main() {
   group('dates', () {
     test('addMonthsClamped keeps the day inside the month', () {
       expect(addMonthsClamped(DateTime(2026, 1, 31), 1), DateTime(2026, 2, 28));
-      expect(addMonthsClamped(DateTime(2024, 2, 29), 12), DateTime(2025, 2, 28));
+      expect(
+          addMonthsClamped(DateTime(2024, 2, 29), 12), DateTime(2025, 2, 28));
       expect(addMonthsClamped(DateTime(2026, 3, 15), 1), DateTime(2026, 4, 15));
     });
 

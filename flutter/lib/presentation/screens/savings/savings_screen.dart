@@ -21,25 +21,29 @@ class SavingsScreen extends ConsumerWidget {
     final summary = ref.watch(savingsSummaryProvider);
     final records = ref.watch(savingsRecordsProvider);
     return Scaffold(
-      appBar: embedded ? null : AppBar(
-        title: Text(l10n.savings),
-        actions: [
-          IconButton(
-            tooltip: l10n.autoSave,
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) =>
-                  const AddRecurringRuleDialog(initialKind: RuleKind.autoSave),
+      appBar: embedded
+          ? null
+          : AppBar(
+              title: Text(l10n.savings),
+              actions: [
+                IconButton(
+                  tooltip: l10n.autoSave,
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const AddRecurringRuleDialog(
+                        initialKind: RuleKind.autoSave),
+                  ),
+                  icon: const Icon(Icons.event_repeat),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
             ),
-            icon: const Icon(Icons.event_repeat),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-      ),
       body: summary.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (savingSummary) => records.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (items) {
@@ -74,11 +78,6 @@ class SavingsScreen extends ConsumerWidget {
                   EmptyMessage(
                     l10n.noSavingsGoals,
                     icon: Icons.savings_outlined,
-                    actionLabel: query.isEmpty ? l10n.addGoal : null,
-                    onAction: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const AddSavingDialog(),
-                    ),
                   )
                 else
                   ...visible.map(
@@ -146,6 +145,7 @@ class AddSavingDialog extends ConsumerStatefulWidget {
 }
 
 class _AddSavingDialogState extends ConsumerState<AddSavingDialog> {
+  bool showErrors = false;
   final titleController = TextEditingController();
   final amountController = TextEditingController();
   late String currency;
@@ -181,7 +181,10 @@ class _AddSavingDialogState extends ConsumerState<AddSavingDialog> {
   Future<void> save() async {
     final amount = parseCurrencyMinor(amountController.text, currency);
     final title = titleController.text.trim();
-    if (title.isEmpty || amount == null || amount <= 0) return;
+    if (title.isEmpty || amount == null || amount <= 0) {
+      setState(() => showErrors = true);
+      return;
+    }
     final repository = ref.read(budgetRepositoryProvider);
     if (widget.initial == null) {
       await repository.addSavingGoal(
@@ -205,8 +208,7 @@ class _AddSavingDialogState extends ConsumerState<AddSavingDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title:
-          Text(widget.initial == null ? l10n.addSavingsGoal : l10n.editGoal),
+      title: Text(widget.initial == null ? l10n.addSavingsGoal : l10n.editGoal),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -214,7 +216,14 @@ class _AddSavingDialogState extends ConsumerState<AddSavingDialog> {
           children: [
             TextField(
               controller: titleController,
-              decoration: InputDecoration(labelText: l10n.goalName),
+              decoration: InputDecoration(
+                labelText: l10n.goalName,
+                errorText: requiredFieldError(
+                    context, showErrors, titleController.text),
+              ),
+              onChanged: (_) {
+                if (showErrors) setState(() {});
+              },
             ),
             const SizedBox(height: 12),
             CurrencyDropdown(
@@ -227,8 +236,11 @@ class _AddSavingDialogState extends ConsumerState<AddSavingDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: amountController,
-              decoration:
-                  InputDecoration(labelText: l10n.goalAmount(currency)),
+              decoration: InputDecoration(
+                labelText: l10n.goalAmount(currency),
+                errorText: amountFieldError(
+                    context, showErrors, amountController.text, currency),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),

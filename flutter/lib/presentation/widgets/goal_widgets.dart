@@ -176,6 +176,7 @@ class ContributeDialog extends StatefulWidget {
 }
 
 class _ContributeDialogState extends State<ContributeDialog> {
+  bool showErrors = false;
   final amountController = TextEditingController();
 
   @override
@@ -187,7 +188,10 @@ class _ContributeDialogState extends State<ContributeDialog> {
   Future<void> save() async {
     final amount =
         parseCurrencyMinor(amountController.text, widget.item.currency);
-    if (amount == null || amount <= 0) return;
+    if (amount == null || amount <= 0) {
+      setState(() => showErrors = true);
+      return;
+    }
     await widget.onSave(amount);
     if (mounted) Navigator.of(context).pop();
   }
@@ -216,7 +220,14 @@ class _ContributeDialogState extends State<ContributeDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: amountController,
-            decoration: InputDecoration(labelText: l10n.amountIn(item.currency)),
+            decoration: InputDecoration(
+              labelText: l10n.amountIn(item.currency),
+              errorText: amountFieldError(
+                  context, showErrors, amountController.text, item.currency),
+            ),
+            onChanged: (_) {
+              if (showErrors) setState(() {});
+            },
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
           ),

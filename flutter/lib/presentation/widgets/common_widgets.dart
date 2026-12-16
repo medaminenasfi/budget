@@ -40,6 +40,18 @@ class CurrencyDropdown extends StatelessWidget {
   }
 }
 
+/// Error text for a required field, shown once the user tried to save.
+String? requiredFieldError(BuildContext context, bool show, String value) =>
+    show && value.trim().isEmpty ? context.l10n.fieldRequired : null;
+
+/// Error text for an amount field, shown once the user tried to save.
+String? amountFieldError(
+    BuildContext context, bool show, String value, String currency) {
+  if (!show) return null;
+  final minor = parseCurrencyMinor(value, currency);
+  return minor == null || minor <= 0 ? context.l10n.enterValidAmount : null;
+}
+
 /// Small converted preview under an amount input (spec §5), with a warning
 /// when no exchange rate has been set for the entry currency.
 class ConvertedPreview extends ConsumerWidget {
@@ -218,7 +230,8 @@ class DateButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              Icon(Icons.event_outlined, size: 20, color: palette.textSecondary),
+              Icon(Icons.event_outlined,
+                  size: 20, color: palette.textSecondary),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -308,8 +321,8 @@ class SummaryMetricsCard extends ConsumerWidget {
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
                         formatAmount(summary.spentMinor, currency),
-                        style: context.text.headlineMedium?.copyWith(
-                            fontFeatures: AppTypography.tabular),
+                        style: context.text.headlineMedium
+                            ?.copyWith(fontFeatures: AppTypography.tabular),
                       ),
                     ),
                   ],
@@ -330,7 +343,8 @@ class SummaryMetricsCard extends ConsumerWidget {
               Expanded(
                 child: MetricColumn(
                   label: budgetLabel ?? l10n.budget,
-                  value: hasBudget ? formatAmount(budget, currency) : l10n.notSet,
+                  value:
+                      hasBudget ? formatAmount(budget, currency) : l10n.notSet,
                 ),
               ),
               Container(width: 1, height: 32, color: palette.border),
@@ -372,7 +386,10 @@ class LoadError extends StatelessWidget {
 /// Empty-list message.
 class EmptyMessage extends StatelessWidget {
   const EmptyMessage(this.message,
-      {this.icon = Icons.inbox_outlined, this.actionLabel, this.onAction, super.key});
+      {this.icon = Icons.inbox_outlined,
+      this.actionLabel,
+      this.onAction,
+      super.key});
 
   final String message;
   final IconData icon;

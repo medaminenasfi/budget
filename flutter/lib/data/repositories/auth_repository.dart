@@ -158,8 +158,7 @@ class GoogleAuthRepository {
       }
 
       final byEmail = await (_db.select(_db.userProfiles)
-            ..where(
-                (p) => p.email.equals(signedIn.email.toLowerCase().trim()))
+            ..where((p) => p.email.equals(signedIn.email.toLowerCase().trim()))
             ..limit(1))
           .get();
 

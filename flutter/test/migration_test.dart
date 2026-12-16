@@ -33,8 +33,7 @@ void main() {
           "INSERT INTO recurring_rules (id, title, category_id, amount_minor, "
           "frequency, next_due_date) VALUES (7, 'Rent', 1, 500000, 'monthly', "
           "$jan31)");
-      raw.execute(
-          "INSERT INTO transactions (category_id, title, amount_minor, "
+      raw.execute("INSERT INTO transactions (category_id, title, amount_minor, "
           "converted_amount_minor, date, is_recurring, notes) VALUES "
           "(1, 'Rent', 500000, 500000, $jan31, 1, "
           "'recurring-rule:7:1769814000000000')");
@@ -43,8 +42,7 @@ void main() {
           "currency, converted_amount_minor, exchange_rate, date, notes) "
           "VALUES (20, 4, 'Trip fund', 10000, 'EUR', 34000, 3.4, $jan31, "
           "'saved:2500')");
-      raw.execute(
-          "INSERT INTO debts (person_name, direction, amount_minor, "
+      raw.execute("INSERT INTO debts (person_name, direction, amount_minor, "
           "converted_amount_minor, date_created) VALUES "
           "('Sami', 'i_owe', 7000, 7000, $jan31)");
       raw.execute('PRAGMA user_version = 6');

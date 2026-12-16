@@ -5,7 +5,6 @@ import '../../../core/l10n.dart';
 import '../../../core/user_avatar.dart';
 import '../../../data/repositories/budget_repository.dart';
 import '../../../logic/budget_providers.dart';
-import '../../widgets/charts.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/ui_kit.dart';
 import '../monthly/monthly_expenses_screen.dart';
@@ -24,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: dashboard.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (summaries) {
@@ -38,8 +38,8 @@ class HomeScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () async => ref.invalidate(dashboardProvider),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.page, AppSpacing.md, AppSpacing.page, AppSpacing.xxl),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.page,
+                    AppSpacing.md, AppSpacing.page, AppSpacing.xxl),
                 children: [
                   const _Greeting(),
                   const SizedBox(height: AppSpacing.lg),
@@ -54,8 +54,6 @@ class HomeScreen extends ConsumerWidget {
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                         child: _BudgetCard(summary: find(type)!),
                       ),
-                  const SizedBox(height: AppSpacing.sm),
-                  const _HomeTrendChart(),
                 ],
               ),
             );
@@ -100,8 +98,24 @@ class _Greeting extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.thisMonthIn(currency),
-                  style: context.text.labelMedium),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(l10n.thisMonthIn(currency),
+                        style: context.text.labelMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                  if (ref.watch(demoModeProvider)) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    StatusPill(
+                      label: l10n.demoBadge,
+                      color: AppColors.accent,
+                      icon: Icons.auto_awesome,
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 4),
               Text(
                 user != null
@@ -162,7 +176,7 @@ class _OverviewCard extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF14443F) : AppColors.primary,
+        gradient: dark ? AppColors.heroGradientDark : AppColors.heroGradient,
         borderRadius: AppRadius.extraLarge,
         boxShadow: AppShadows.raised(Theme.of(context).brightness),
       ),
@@ -233,10 +247,10 @@ class _OverviewCard extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.sm),
                       Text(
                         over
-                            ? l10n.overBudgetBy(formatAmount(
-                                -summary.remainingMinor, currency))
-                            : l10n.leftToSpend(formatAmount(
-                                summary.remainingMinor, currency)),
+                            ? l10n.overBudgetBy(
+                                formatAmount(-summary.remainingMinor, currency))
+                            : l10n.leftToSpend(
+                                formatAmount(summary.remainingMinor, currency)),
                         style: context.text.titleSmall?.copyWith(
                           color: over ? const Color(0xFFFFD2CA) : onHero,
                           fontFeatures: AppTypography.tabular,
@@ -257,7 +271,8 @@ class _OverviewCard extends ConsumerWidget {
                         ),
                         onPressed: () {
                           ref.read(selectedMonthProvider.notifier).state =
-                              DateTime(DateTime.now().year, DateTime.now().month);
+                              DateTime(
+                                  DateTime.now().year, DateTime.now().month);
                           showDialog<void>(
                             context: context,
                             builder: (_) => const SetBudgetDialog(),
@@ -481,8 +496,8 @@ class _BudgetCard extends ConsumerWidget {
               ? l10n.addGoalToStart
               : l10n.noBudgetSet;
     } else {
-      status = l10n.remainingAmount(
-          formatAmount(summary.remainingMinor, currency));
+      status =
+          l10n.remainingAmount(formatAmount(summary.remainingMinor, currency));
     }
 
     return AppCard(
@@ -503,9 +518,9 @@ class _BudgetCard extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       status,
-                      style: context.text.bodySmall?.copyWith(
-                          color: over ? palette.error : null),
-                      maxLines: 1,
+                      style: context.text.bodySmall
+                          ?.copyWith(color: over ? palette.error : null),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -538,20 +553,6 @@ class _BudgetCard extends ConsumerWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _HomeTrendChart extends ConsumerWidget {
-  const _HomeTrendChart();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final trend = ref.watch(sixMonthTrendProvider);
-    return trend.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (points) => SixMonthTrendChart(points: points),
     );
   }
 }

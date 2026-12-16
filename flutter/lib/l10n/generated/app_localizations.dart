@@ -2127,6 +2127,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get navSettings;
+
+  /// No description provided for @preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferences;
+
+  /// No description provided for @chooseCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose display currency'**
+  String get chooseCurrency;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @fieldRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required'**
+  String get fieldRequired;
+
+  /// No description provided for @enterValidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than 0'**
+  String get enterValidAmount;
+
+  /// No description provided for @demoSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get demoSection;
+
+  /// No description provided for @demoMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo mode'**
+  String get demoMode;
+
+  /// No description provided for @demoModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore the app with sample December 2026 data. Your own data stays untouched.'**
+  String get demoModeSubtitle;
+
+  /// No description provided for @demoEnterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to demo data?'**
+  String get demoEnterTitle;
+
+  /// No description provided for @demoEnterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The app will show a separate set of sample data. Your own data is kept safe and comes back when you turn demo mode off.'**
+  String get demoEnterBody;
+
+  /// No description provided for @demoExitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave demo mode?'**
+  String get demoExitTitle;
+
+  /// No description provided for @demoExitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will go back to your own data. Changes made in demo mode stay in the demo data.'**
+  String get demoExitBody;
+
+  /// No description provided for @resetDemoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset demo data'**
+  String get resetDemoData;
+
+  /// No description provided for @resetDemoDataSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore the sample data to its original state'**
+  String get resetDemoDataSubtitle;
+
+  /// No description provided for @resetDemoConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Every change made in demo mode will be replaced with fresh sample data. Your own data is not affected.'**
+  String get resetDemoConfirm;
+
+  /// No description provided for @demoDataRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo data restored'**
+  String get demoDataRestored;
+
+  /// No description provided for @demoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo data'**
+  String get demoBadge;
+
+  /// No description provided for @turnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get turnOn;
+
+  /// No description provided for @turnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get turnOff;
+
+  /// No description provided for @reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset;
 }
 
 class _AppLocalizationsDelegate

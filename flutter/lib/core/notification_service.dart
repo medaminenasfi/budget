@@ -41,7 +41,8 @@ class NotificationService {
         requestSoundPermission: false,
       );
       await _plugin.initialize(
-        settings: const InitializationSettings(android: androidInit, iOS: iosInit),
+        settings:
+            const InitializationSettings(android: androidInit, iOS: iosInit),
       );
       _initialized = true;
     } catch (e) {

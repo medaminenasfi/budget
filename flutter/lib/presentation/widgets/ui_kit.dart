@@ -28,19 +28,32 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final brightness = Theme.of(context).brightness;
+    // Light mode: borderless with a soft shadow. Dark mode: hairline border.
+    final side = borderColor != null
+        ? BorderSide(color: borderColor!)
+        : brightness == Brightness.dark
+            ? BorderSide(color: palette.border)
+            : BorderSide.none;
     return Padding(
       padding: margin ?? EdgeInsets.zero,
-      child: Material(
-        color: color ?? palette.surface,
-        shape: RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: AppRadius.large,
-          side: BorderSide(color: borderColor ?? palette.border),
+          boxShadow: color == null ? AppShadows.card(brightness) : null,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(padding: padding, child: child),
+        child: Material(
+          color: color ?? palette.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.large,
+            side: side,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
@@ -54,7 +67,8 @@ class SectionHeader extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.trailing,
-    this.padding = const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.sm),
+    this.padding =
+        const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.sm),
     super.key,
   });
 
@@ -198,7 +212,8 @@ class MetricColumn extends StatelessWidget {
 
 /// Small rounded status label.
 class StatusPill extends StatelessWidget {
-  const StatusPill({required this.label, required this.color, this.icon, super.key});
+  const StatusPill(
+      {required this.label, required this.color, this.icon, super.key});
 
   final String label;
   final Color color;
@@ -249,7 +264,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl, horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+          vertical: AppSpacing.xxl, horizontal: AppSpacing.lg),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -271,7 +287,8 @@ class EmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: context.text.bodyMedium?.copyWith(color: palette.textSecondary),
+            style:
+                context.text.bodyMedium?.copyWith(color: palette.textSecondary),
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: AppSpacing.md),
@@ -392,7 +409,9 @@ class SquareIconButton extends StatelessWidget {
               alignment: const AlignmentDirectional(0.5, -0.5),
               child: Center(
                 child: Icon(icon,
-                    color: active ? context.colors.onPrimary : palette.textPrimary),
+                    color: active
+                        ? context.colors.onPrimary
+                        : palette.textPrimary),
               ),
             ),
           ),
@@ -446,23 +465,23 @@ IconData subcategoryIcon(String? subcategory) {
 /// Stable accent color for a subcategory name.
 Color subcategoryColor(String? subcategory) {
   const map = {
-    'Food & Dining': Color(0xFFD9826A),
-    'Food': Color(0xFFD9826A),
-    'Groceries': Color(0xFF4FA38A),
-    'Transport': Color(0xFF5486B5),
-    'Shopping': Color(0xFF7D6BB3),
-    'Bills & Utilities': Color(0xFFC8923E),
-    'Rent / Housing': Color(0xFF176B65),
-    'Health': Color(0xFFB0657F),
-    'Entertainment': Color(0xFF8A6BB3),
-    'Education': Color(0xFF3F7FA8),
-    'Travel': Color(0xFF5486B5),
-    'Subscriptions': Color(0xFF6B7FB3),
-    'Personal Care': Color(0xFFB0657F),
-    'Family': Color(0xFF8A9A5B),
-    'Hotel': Color(0xFF7D6BB3),
-    'Tickets': Color(0xFF5486B5),
-    'Activities': Color(0xFF4FA38A),
+    'Food & Dining': Color(0xFFF97316),
+    'Food': Color(0xFFF97316),
+    'Groceries': Color(0xFF10B981),
+    'Transport': Color(0xFF0EA5E9),
+    'Shopping': Color(0xFFEC4899),
+    'Bills & Utilities': Color(0xFFF59E0B),
+    'Rent / Housing': Color(0xFF4F46E5),
+    'Health': Color(0xFFEF4444),
+    'Entertainment': Color(0xFF8B5CF6),
+    'Education': Color(0xFF3B82F6),
+    'Travel': Color(0xFF0EA5E9),
+    'Subscriptions': Color(0xFF06B6D4),
+    'Personal Care': Color(0xFFD946EF),
+    'Family': Color(0xFF14B8A6),
+    'Hotel': Color(0xFF8B5CF6),
+    'Tickets': Color(0xFF0EA5E9),
+    'Activities': Color(0xFF10B981),
   };
   return map[subcategory] ?? AppColors.primary;
 }

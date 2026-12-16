@@ -148,7 +148,16 @@ class AppSettings extends Table {
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? openDatabaseConnection());
+      : isDemo = false,
+        super(executor ?? openDatabaseConnection());
+
+  /// The separate demo database (sample data only, never the user's data).
+  AppDatabase.demo([QueryExecutor? executor])
+      : isDemo = true,
+        super(executor ?? openDatabaseConnection(demo: true));
+
+  /// True for the demo database. Only a demo database may be wiped.
+  final bool isDemo;
 
   @override
   int get schemaVersion => 7;

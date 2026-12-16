@@ -1154,4 +1154,68 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get navSettings => 'الإعدادات';
+
+  @override
+  String get preferences => 'التفضيلات';
+
+  @override
+  String get chooseCurrency => 'اختر عملة العرض';
+
+  @override
+  String get themeSystem => 'النظام';
+
+  @override
+  String get fieldRequired => 'هذا الحقل مطلوب';
+
+  @override
+  String get enterValidAmount => 'أدخل مبلغًا أكبر من 0';
+
+  @override
+  String get demoSection => 'العرض التجريبي';
+
+  @override
+  String get demoMode => 'الوضع التجريبي';
+
+  @override
+  String get demoModeSubtitle =>
+      'استكشف التطبيق ببيانات تجريبية لشهر ديسمبر 2026. تبقى بياناتك كما هي.';
+
+  @override
+  String get demoEnterTitle => 'التبديل إلى البيانات التجريبية؟';
+
+  @override
+  String get demoEnterBody =>
+      'سيعرض التطبيق مجموعة منفصلة من البيانات التجريبية. تبقى بياناتك محفوظة وتعود عند إيقاف الوضع التجريبي.';
+
+  @override
+  String get demoExitTitle => 'الخروج من الوضع التجريبي؟';
+
+  @override
+  String get demoExitBody =>
+      'ستعود إلى بياناتك. تبقى التغييرات التي أجريتها في الوضع التجريبي ضمن البيانات التجريبية.';
+
+  @override
+  String get resetDemoData => 'إعادة تعيين البيانات التجريبية';
+
+  @override
+  String get resetDemoDataSubtitle => 'استعادة البيانات التجريبية الأصلية';
+
+  @override
+  String get resetDemoConfirm =>
+      'سيتم استبدال كل التغييرات في الوضع التجريبي ببيانات تجريبية جديدة. لن تتأثر بياناتك.';
+
+  @override
+  String get demoDataRestored => 'تمت استعادة البيانات التجريبية';
+
+  @override
+  String get demoBadge => 'بيانات تجريبية';
+
+  @override
+  String get turnOn => 'تفعيل';
+
+  @override
+  String get turnOff => 'إيقاف';
+
+  @override
+  String get reset => 'إعادة تعيين';
 }

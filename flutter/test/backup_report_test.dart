@@ -104,16 +104,14 @@ void main() {
       expect(text, isNot(contains('Sami')));
     });
 
-    test('period filter excludes other months; debts never appear',
-        () async {
+    test('period filter excludes other months; debts never appear', () async {
       await seed();
       final reports = ReportRepository(db);
       final june = ReportScope(from: DateTime(2026, 6), to: DateTime(2026, 7));
       expect(await reports.transactionRows(june), hasLength(1));
       final july = ReportScope(from: DateTime(2026, 7), to: DateTime(2026, 8));
       expect(await reports.transactionRows(july), isEmpty);
-      final file =
-          await reports.build(const ReportScope(), ReportFormat.csv);
+      final file = await reports.build(const ReportScope(), ReportFormat.csv);
       expect(utf8.decode(file.bytes.sublist(3)), isNot(contains('Sami')));
     });
 

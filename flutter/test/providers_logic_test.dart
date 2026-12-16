@@ -77,7 +77,9 @@ void main() {
     final items = [
       tx(1, 'Groceries', subcategory: 'Food', converted: 50000),
       tx(2, 'Hotel Paris', currency: 'EUR', converted: 340000),
-      tx(3, 'Taxi', subcategory: 'Transport', converted: 8000,
+      tx(3, 'Taxi',
+          subcategory: 'Transport',
+          converted: 8000,
           date: DateTime(2026, 3, 25)),
     ];
 

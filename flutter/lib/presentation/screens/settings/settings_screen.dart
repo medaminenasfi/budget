@@ -83,6 +83,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         }
       });
 
+  Future<bool> _confirm(String title, String body, String action) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel)),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(action)),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _toggleDemoMode(bool enabled) async {
+    final l10n = context.l10n;
+    final confirmed = enabled
+        ? await _confirm(l10n.demoEnterTitle, l10n.demoEnterBody, l10n.turnOn)
+        : await _confirm(l10n.demoExitTitle, l10n.demoExitBody, l10n.turnOff);
+    if (!confirmed || !mounted) return;
+    await _runBusy(() => setDemoMode(ref, enabled));
+  }
+
+  Future<void> _resetDemoData() async {
+    final l10n = context.l10n;
+    if (!await _confirm(
+        l10n.resetDemoData, l10n.resetDemoConfirm, l10n.reset)) {
+      return;
+    }
+    if (!mounted) return;
+    await _runBusy(() async {
+      await ref
+          .read(demoDataServiceProvider)
+          .reset(profileId: ref.read(currentUserProvider)?.id);
+      if (!mounted) return;
+      invalidateMoneyProviders(ref);
+      ref.invalidate(exchangeRatesProvider);
+      ref.read(currentUserProvider.notifier).state =
+          await ref.read(settingsRepositoryProvider).getProfile();
+      _snack(l10n.demoDataRestored);
+    });
+  }
+
   Future<void> _restore() async {
     final l10n = context.l10n;
     final source = await pickJsonFile();
@@ -260,6 +309,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed != true) return;
 
+    if (ref.read(demoModeProvider)) await setDemoMode(ref, false);
     await ref.read(googleAuthRepositoryProvider).signOut();
     await ref.read(localAuthRepositoryProvider).logout();
     ref.read(currentUserProvider.notifier).state = null;
@@ -280,7 +330,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (picked == null) return;
     final stored = await persistAvatar(picked.path, user.id);
-    await ref.read(settingsRepositoryProvider).updateAvatarPath(user.id, stored);
+    await ref
+        .read(settingsRepositoryProvider)
+        .updateAvatarPath(user.id, stored);
     final updated =
         await ref.read(settingsRepositoryProvider).getProfileById(user.id);
     if (!mounted) return;
@@ -410,8 +462,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
+    final palette = context.palette;
     final user = ref.watch(currentUserProvider);
+    final demoMode = ref.watch(demoModeProvider);
     final currency = ref.watch(appCurrencyProvider);
     final biometricAsync = ref.watch(biometricAvailableProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
@@ -421,9 +474,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final notificationsEnabled = ref.watch(notificationsEnabledProvider);
     final threshold = ref.watch(alertThresholdProvider);
     ref.watch(exchangeRatesProvider); // keeps hasRateFor() current
-
-    Widget card(Widget child) => AppCard(padding: EdgeInsets.zero, child: child);
-    const divider = Divider(indent: 56, endIndent: AppSpacing.md);
 
     return Scaffold(
       appBar: AppBar(
@@ -435,142 +485,119 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.page, 0, AppSpacing.page, AppSpacing.xxl),
         children: [
-          _sectionHeader(context, l10n.profile, Icons.person_outline),
-          card(Padding(
-            padding: const EdgeInsets.all(20),
+          _ProfileHeader(
+            user: user,
+            onPickAvatar: _pickAvatar,
+            onEdit: () => setState(() => _editingProfile = !_editingProfile),
+          ),
+          AnimatedSize(
+            duration: AppMotion.medium,
+            curve: AppMotion.curve,
+            alignment: Alignment.topCenter,
             child: _editingProfile
-                ? _buildProfileEditForm()
-                : _buildProfileView(user),
-          )),
-
-          // Appearance (Phase 6 — dark mode)
-          _sectionHeader(context, l10n.appearance, Icons.dark_mode_outlined),
-          card(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: DropdownButtonFormField<ThemeMode>(
-              initialValue: themeMode,
-              decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.brightness_6_outlined)),
-              items: [
-                DropdownMenuItem(
-                    value: ThemeMode.system,
-                    child: Text(l10n.themeSystemDefault)),
-                DropdownMenuItem(
-                    value: ThemeMode.light, child: Text(l10n.themeLight)),
-                DropdownMenuItem(
-                    value: ThemeMode.dark, child: Text(l10n.themeDark)),
-              ],
-              onChanged: (mode) async {
-                if (mode == null) return;
-                await ref.read(appThemeModeProvider.notifier).setMode(mode);
-              },
-            ),
-          )),
-
-          // Currency (spec §5)
-          _sectionHeader(context, l10n.currency, Icons.currency_exchange),
-          card(Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: currency,
-                      decoration: InputDecoration(
-                        labelText: l10n.displayCurrency,
-                        prefixIcon: const Icon(Icons.attach_money_outlined),
-                      ),
-                      items: [
-                        for (final code in kSupportedCurrencies)
-                          DropdownMenuItem(value: code, child: Text(code)),
-                      ],
-                      onChanged: (value) async {
-                        if (value == null) return;
-                        await ref
-                            .read(appCurrencyProvider.notifier)
-                            .setCurrency(value);
-                        if (!mounted) return;
-                        _snack(l10n.currencyChangedTo(value));
-                      },
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: _buildProfileEditForm(),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      hasRateFor(currency)
-                          ? l10n.currencyChangedNote
-                          : l10n.noRateForDisplay(currency),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: hasRateFor(currency)
-                            ? subtleTextColor(context)
-                            : context.palette.warning,
-                      ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+
+          // Preferences: theme, language, currency.
+          _SettingsGroup(
+            title: l10n.preferences,
+            children: [
+              _SettingsTile(
+                icon: Icons.dark_mode_outlined,
+                color: AppColors.accent,
+                title: l10n.appearance,
+                below: _Choice<ThemeMode>(
+                  value: themeMode,
+                  options: [
+                    (
+                      ThemeMode.light,
+                      l10n.themeLight,
+                      Icons.light_mode_outlined
+                    ),
+                    (ThemeMode.dark, l10n.themeDark, Icons.dark_mode_outlined),
+                    (
+                      ThemeMode.system,
+                      l10n.themeSystem,
+                      Icons.phone_android_outlined
                     ),
                   ],
+                  onChanged: (mode) =>
+                      ref.read(appThemeModeProvider.notifier).setMode(mode),
                 ),
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.price_change_outlined),
-                title: Text(l10n.exchangeRates),
-                subtitle: Text(l10n.exchangeRatesSubtitle),
-                trailing: const Icon(Icons.chevron_right),
+              _SettingsTile(
+                icon: Icons.translate_rounded,
+                color: AppColors.info,
+                title: l10n.language,
+                below: _Choice<String>(
+                  value: localeCode,
+                  options: const [
+                    ('en', 'English', null),
+                    ('fr', 'Français', null),
+                    ('ar', 'العربية', null),
+                  ],
+                  onChanged: (code) =>
+                      ref.read(appLocaleProvider.notifier).setLocale(code),
+                ),
+              ),
+              _SettingsTile(
+                icon: Icons.payments_outlined,
+                color: AppColors.success,
+                title: l10n.displayCurrency,
+                subtitle: hasRateFor(currency)
+                    ? l10n.currencyChangedNote
+                    : l10n.noRateForDisplay(currency),
+                subtitleColor: hasRateFor(currency) ? null : palette.warning,
+                trailing: _ValuePill(currency),
+                onTap: () => _pickCurrency(currency),
+              ),
+              _SettingsTile(
+                icon: Icons.currency_exchange_rounded,
+                color: AppColors.travel,
+                title: l10n.exchangeRates,
+                subtitle: l10n.exchangeRatesSubtitle,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const ExchangeRatesScreen())),
               ),
             ],
-          )),
+          ),
 
-          // Language (Phase 6 — AR / FR / EN)
-          _sectionHeader(context, l10n.language, Icons.language),
-          card(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: DropdownButtonFormField<String>(
-              initialValue: localeCode,
-              decoration:
-                  const InputDecoration(prefixIcon: Icon(Icons.translate)),
-              items: [
-                DropdownMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
-                DropdownMenuItem(value: 'fr', child: Text(l10n.languageFrench)),
-                DropdownMenuItem(value: 'ar', child: Text(l10n.languageArabic)),
-              ],
-              onChanged: (value) async {
-                if (value == null) return;
-                await ref.read(appLocaleProvider.notifier).setLocale(value);
-              },
-            ),
-          )),
-
-          // Notifications & automation (Phase 5)
-          _sectionHeader(context, l10n.more, Icons.tune),
-          card(Column(
+          // Alerts & automation.
+          _SettingsGroup(
+            title: l10n.more,
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.notifications_outlined),
-                title: Text(l10n.budgetAlertNotifications),
-                subtitle:
-                    Text(l10n.budgetAlertNotificationsSubtitle(threshold)),
-                value: notificationsEnabled,
-                onChanged: (value) async {
-                  if (value) {
-                    final granted = await ref
-                        .read(notificationServiceProvider)
-                        .requestPermission();
-                    if (!granted) {
-                      if (mounted) _snack(l10n.notificationPermissionDenied);
-                      return;
+              _SettingsTile(
+                icon: Icons.notifications_none_rounded,
+                color: AppColors.warning,
+                title: l10n.budgetAlertNotifications,
+                subtitle: l10n.budgetAlertNotificationsSubtitle(threshold),
+                trailing: Switch(
+                  value: notificationsEnabled,
+                  onChanged: (value) async {
+                    if (value) {
+                      final granted = await ref
+                          .read(notificationServiceProvider)
+                          .requestPermission();
+                      if (!granted) {
+                        if (mounted) _snack(l10n.notificationPermissionDenied);
+                        return;
+                      }
                     }
-                  }
-                  await ref
-                      .read(notificationsEnabledProvider.notifier)
-                      .setEnabled(value);
-                },
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
+                    await ref
+                        .read(notificationsEnabledProvider.notifier)
+                        .setEnabled(value);
+                  },
+                ),
+                below: Row(
                   children: [
-                    Text(l10n.alertThreshold),
+                    Text(l10n.alertThreshold, style: context.text.bodySmall),
                     Expanded(
                       child: Slider(
                         value: threshold.toDouble(),
@@ -578,96 +605,91 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         max: 95,
                         divisions: 9,
                         label: '$threshold%',
-                        onChanged: (value) => ref
-                            .read(alertThresholdProvider.notifier)
-                            .setThreshold(value.round()),
+                        onChanged: notificationsEnabled
+                            ? (value) => ref
+                                .read(alertThresholdProvider.notifier)
+                                .setThreshold(value.round())
+                            : null,
                       ),
                     ),
-                    Text('$threshold%', style: context.text.titleSmall),
+                    _ValuePill('$threshold%'),
                   ],
                 ),
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.repeat),
-                title: Text(l10n.recurringExpenses),
-                subtitle: Text(l10n.recurringExpensesSubtitle),
-                trailing: const Icon(Icons.chevron_right),
+              _SettingsTile(
+                icon: Icons.event_repeat_rounded,
+                color: AppColors.primary,
+                title: l10n.recurringExpenses,
+                subtitle: l10n.recurringExpensesSubtitle,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const RecurringRulesScreen())),
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.lock_reset),
-                title: Text(l10n.changePassword),
-                onTap: _changePassword,
-              ),
             ],
-          )),
+          ),
 
-          // Security (Phase 6 — PIN / biometric lock)
-          _sectionHeader(context, l10n.security, Icons.shield_outlined),
-          card(Column(
+          // Security.
+          _SettingsGroup(
+            title: l10n.security,
+            footer: l10n.lockNote,
             children: [
-              SwitchListTile(
-                secondary: Icon(Icons.pin_outlined,
-                    color: pinEnabled ? theme.colorScheme.primary : null),
-                title: Text(l10n.appPin),
-                subtitle: Text(pinEnabled ? l10n.appPinOn : l10n.appPinOff),
-                value: pinEnabled,
-                onChanged: (on) => on ? _setPin() : _removePin(),
+              _SettingsTile(
+                icon: Icons.pin_outlined,
+                color: AppColors.special,
+                title: l10n.appPin,
+                subtitle: pinEnabled ? l10n.appPinOn : l10n.appPinOff,
+                trailing: Switch(
+                  value: pinEnabled,
+                  onChanged: (on) => on ? _setPin() : _removePin(),
+                ),
               ),
               if (pinEnabled)
-                ListTile(
-                  leading: const SizedBox(width: 24),
-                  title: Text(l10n.changePin),
+                _SettingsTile(
+                  icon: Icons.password_rounded,
+                  color: AppColors.special,
+                  title: l10n.changePin,
                   onTap: _setPin,
                 ),
-              divider,
               biometricAsync.when(
-                data: (available) {
-                  if (!available) {
-                    return ListTile(
-                      leading: Icon(Icons.fingerprint,
-                          color: subtleTextColor(context)),
-                      title: Text(l10n.biometricLogin),
-                      subtitle: Text(l10n.biometricNotAvailable),
-                    );
-                  }
-                  return SwitchListTile(
-                    secondary: Icon(Icons.fingerprint,
-                        color: biometricEnabled
-                            ? theme.colorScheme.primary
-                            : subtleTextColor(context)),
-                    title: Text(l10n.biometricLogin),
-                    subtitle: Text(biometricEnabled
-                        ? l10n.biometricEnabledSubtitle
-                        : l10n.biometricSetupSubtitle),
-                    value: biometricEnabled,
-                    onChanged: (value) async {
-                      if (value) {
-                        final result = await ref
-                            .read(biometricRepositoryProvider)
-                            .authenticate(localizedReason: l10n.authReason);
-                        if (result.isAuthenticated) {
-                          await ref
-                              .read(biometricEnabledProvider.notifier)
-                              .setEnabled(true);
-                        } else if (mounted) {
-                          _snack(
-                              biometricFailureMessage(l10n, result.failure));
-                        }
-                      } else {
-                        await ref
-                            .read(biometricEnabledProvider.notifier)
-                            .setEnabled(false);
-                      }
-                    },
-                  );
-                },
-                loading: () => ListTile(
-                  leading: const Icon(Icons.fingerprint),
-                  title: Text(l10n.biometricLogin),
+                data: (available) => _SettingsTile(
+                  icon: Icons.fingerprint_rounded,
+                  color: AppColors.success,
+                  title: l10n.biometricLogin,
+                  subtitle: !available
+                      ? l10n.biometricNotAvailable
+                      : biometricEnabled
+                          ? l10n.biometricEnabledSubtitle
+                          : l10n.biometricSetupSubtitle,
+                  trailing: !available
+                      ? null
+                      : Switch(
+                          value: biometricEnabled,
+                          onChanged: (value) async {
+                            if (value) {
+                              final result = await ref
+                                  .read(biometricRepositoryProvider)
+                                  .authenticate(
+                                      localizedReason: l10n.authReason);
+                              if (result.isAuthenticated) {
+                                await ref
+                                    .read(biometricEnabledProvider.notifier)
+                                    .setEnabled(true);
+                              } else if (mounted) {
+                                _snack(biometricFailureMessage(
+                                    l10n, result.failure));
+                              }
+                            } else {
+                              await ref
+                                  .read(biometricEnabledProvider.notifier)
+                                  .setEnabled(false);
+                            }
+                          },
+                        ),
+                  showChevron: false,
+                ),
+                loading: () => _SettingsTile(
+                  icon: Icons.fingerprint_rounded,
+                  color: AppColors.success,
+                  title: l10n.biometricLogin,
                   trailing: const SizedBox(
                       width: 20,
                       height: 20,
@@ -675,139 +697,154 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 error: (_, __) => const SizedBox.shrink(),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Text(l10n.lockNote,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: subtleTextColor(context))),
-              ),
-              divider,
-              ListTile(
-                leading: Icon(Icons.logout_rounded, color: context.palette.error),
-                title: Text(l10n.signOut,
-                    style: TextStyle(color: context.palette.error)),
-                onTap: _logout,
-              ),
+              if (user != null && !user.isGoogleAccount)
+                _SettingsTile(
+                  icon: Icons.lock_reset_rounded,
+                  color: AppColors.info,
+                  title: l10n.changePassword,
+                  onTap: _changePassword,
+                ),
             ],
-          )),
+          ),
 
-          // Data portability (Phase 7)
-          _sectionHeader(context, l10n.dataSection, Icons.backup_outlined),
-          card(Column(
+          // Data portability.
+          _SettingsGroup(
+            title: l10n.dataSection,
             children: [
-              ListTile(
-                leading: const Icon(Icons.upload_file),
-                title: Text(l10n.backupData),
-                subtitle: Text(l10n.backupDataSubtitle),
+              _SettingsTile(
+                icon: Icons.cloud_upload_outlined,
+                color: AppColors.primary,
+                title: l10n.backupData,
+                subtitle: l10n.backupDataSubtitle,
                 onTap: _busy ? null : _backup,
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.restore),
-                title: Text(l10n.restoreData),
-                subtitle: Text(l10n.restoreDataSubtitle),
+              _SettingsTile(
+                icon: Icons.settings_backup_restore_rounded,
+                color: AppColors.accent,
+                title: l10n.restoreData,
+                subtitle: l10n.restoreDataSubtitle,
                 onTap: _busy ? null : _restore,
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(l10n.exportReport),
-                subtitle: Text(l10n.exportReportSubtitle),
-                trailing: const Icon(Icons.chevron_right),
+              _SettingsTile(
+                icon: Icons.description_outlined,
+                color: AppColors.travel,
+                title: l10n.exportReport,
+                subtitle: l10n.exportReportSubtitle,
                 onTap: _busy ? null : _exportReport,
               ),
             ],
-          )),
+          ),
 
-          // About
-          _sectionHeader(context, l10n.about, Icons.info_outline),
-          card(Column(
+          // Demo data (a separate database; the user's data is untouched).
+          _SettingsGroup(
+            title: l10n.demoSection,
             children: [
-              ListTile(
-                leading: const Icon(Icons.savings_outlined),
-                title: Text(l10n.appTitle),
-                subtitle: Text(l10n.version('2.0.0')),
+              _SettingsTile(
+                icon: Icons.auto_awesome_outlined,
+                color: AppColors.accent,
+                title: l10n.demoMode,
+                subtitle: l10n.demoModeSubtitle,
+                trailing: Switch(
+                  key: const ValueKey('demo-mode-switch'),
+                  value: demoMode,
+                  onChanged: _busy ? null : _toggleDemoMode,
+                ),
+                showChevron: false,
               ),
-              divider,
-              ListTile(
-                leading: const Icon(Icons.storage_outlined),
-                title: Text(l10n.dataStorage),
-                subtitle: Text(l10n.dataStorageSubtitle),
-                trailing: Icon(Icons.check_circle_outline,
-                    color: context.palette.success),
+              if (demoMode)
+                _SettingsTile(
+                  icon: Icons.restart_alt_rounded,
+                  color: AppColors.warning,
+                  title: l10n.resetDemoData,
+                  subtitle: l10n.resetDemoDataSubtitle,
+                  onTap: _busy ? null : _resetDemoData,
+                ),
+            ],
+          ),
+
+          // About.
+          _SettingsGroup(
+            title: l10n.about,
+            children: [
+              _SettingsTile(
+                icon: Icons.info_outline_rounded,
+                color: palette.textSecondary,
+                title: l10n.appTitle,
+                trailing: _ValuePill(l10n.version('2.0.0')),
+              ),
+              _SettingsTile(
+                icon: Icons.verified_user_outlined,
+                color: AppColors.success,
+                title: l10n.dataStorage,
+                subtitle: l10n.dataStorageSubtitle,
               ),
             ],
-          )),
+          ),
+
+          const SizedBox(height: AppSpacing.xl),
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.error.withAlpha(24),
+                foregroundColor: palette.error,
+              ),
+              onPressed: _logout,
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(l10n.signOut),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildProfileView(UserProfile? user) {
+  Future<void> _pickCurrency(String current) async {
     final l10n = context.l10n;
-    if (user == null) return Center(child: Text(l10n.notLoggedIn));
-    return Column(
-      children: [
-        Row(
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            InkWell(
-              onTap: _pickAvatar,
-              child: UserAvatar(
-                name: user.name,
-                path: user.avatarPath,
-                radius: 32,
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page, 0, AppSpacing.page, AppSpacing.sm),
+              child: Text(l10n.chooseCurrency,
+                  style: sheetContext.text.titleLarge),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(user.name, style: context.text.titleMedium),
-                  const SizedBox(height: 2),
-                  Text(user.email,
-                      style: TextStyle(color: subtleTextColor(context))),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(Icons.public,
-                          size: 14, color: subtleTextColor(context)),
-                      const SizedBox(width: 4),
-                      Text(user.region,
-                          style: TextStyle(
-                              color: subtleTextColor(context), fontSize: 13)),
-                    ],
+            for (final code in kSupportedCurrencies)
+              ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: sheetContext.palette.primarySoft,
+                    borderRadius: AppRadius.small,
                   ),
-                  if (user.isGoogleAccount) ...[
-                    const SizedBox(height: 4),
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(l10n.googleAccount),
-                    ),
-                  ],
-                ],
+                  child: Text(currencySymbol(code),
+                      style: sheetContext.text.titleSmall
+                          ?.copyWith(color: sheetContext.colors.primary)),
+                ),
+                title: Text(code),
+                trailing: code == current
+                    ? Icon(Icons.check_circle_rounded,
+                        color: sheetContext.colors.primary)
+                    : null,
+                onTap: () => Navigator.pop(sheetContext, code),
               ),
-            ),
+            const SizedBox(height: AppSpacing.sm),
           ],
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            TextButton.icon(
-              onPressed: _pickAvatar,
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: Text(l10n.changePhoto),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => setState(() => _editingProfile = true),
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(l10n.editProfile),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
+    if (selected == null || selected == current) return;
+    await ref.read(appCurrencyProvider.notifier).setCurrency(selected);
+    if (mounted) _snack(l10n.currencyChangedTo(selected));
   }
 
   Widget _buildProfileEditForm() {
@@ -871,23 +908,355 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
   }
+}
 
-  Widget _sectionHeader(BuildContext context, String label, IconData icon) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, AppSpacing.xl, 4, AppSpacing.xs),
+// ---------------------------------------------------------------------------
+// Settings building blocks
+// ---------------------------------------------------------------------------
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({
+    required this.user,
+    required this.onPickAvatar,
+    required this.onEdit,
+  });
+
+  final UserProfile? user;
+  final VoidCallback onPickAvatar;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final soft = Colors.white.withAlpha(200);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        gradient: dark ? AppColors.heroGradientDark : AppColors.heroGradient,
+        borderRadius: AppRadius.extraLarge,
+        boxShadow: AppShadows.raised(Theme.of(context).brightness),
+      ),
+      child: user == null
+          ? Text(l10n.notLoggedIn,
+              style: context.text.titleMedium?.copyWith(color: Colors.white))
+          : Row(
+              children: [
+                GestureDetector(
+                  onTap: onPickAvatar,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withAlpha(60),
+                        ),
+                        child: UserAvatar(
+                          name: user!.name,
+                          path: user!.avatarPath,
+                          radius: 32,
+                        ),
+                      ),
+                      PositionedDirectional(
+                        end: -2,
+                        bottom: -2,
+                        child: Tooltip(
+                          message: l10n.changePhoto,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.photo_camera_rounded,
+                                size: 14, color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(user!.name,
+                          style: context.text.titleLarge
+                              ?.copyWith(color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 2),
+                      Text(user!.email,
+                          style: context.text.bodySmall?.copyWith(color: soft),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _HeroChip(icon: Icons.public, label: user!.region),
+                          if (user!.isGoogleAccount)
+                            _HeroChip(
+                                icon: Icons.verified_rounded,
+                                label: l10n.googleAccount),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton.filled(
+                  tooltip: l10n.editProfile,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white.withAlpha(45),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(40),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(label,
+              style: context.text.labelSmall
+                  ?.copyWith(color: Colors.white, letterSpacing: 0)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A titled card of settings rows separated by hairlines.
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup(
+      {required this.title, required this.children, this.footer});
+
+  final String title;
+  final List<Widget> children;
+  final String? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+              4, AppSpacing.xl, 4, AppSpacing.xs),
+          child: Text(title, style: context.text.titleSmall),
+        ),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(indent: 68, endIndent: AppSpacing.md),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, AppSpacing.xs, 4, 0),
+            child: Text(footer!, style: context.text.bodySmall),
+          ),
+      ],
+    );
+  }
+}
+
+/// One settings row: tinted icon, title, optional subtitle, trailing control
+/// and an optional control underneath (segmented choices, slider).
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.subtitleColor,
+    this.trailing,
+    this.below,
+    this.onTap,
+    this.showChevron = true,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final Color? subtitleColor;
+  final Widget? trailing;
+  final Widget? below;
+  final VoidCallback? onTap;
+  final bool showChevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                CategoryIcon(icon: icon, color: color, size: 38),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: context.text.titleSmall),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(subtitle!,
+                            style: context.text.bodySmall
+                                ?.copyWith(color: subtitleColor)),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  trailing!,
+                ],
+                if (onTap != null && showChevron && trailing is! Switch)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Icon(Icons.chevron_right_rounded,
+                        color: palette.textMuted),
+                  ),
+              ],
+            ),
+            if (below != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 50),
+                child: below!,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact pill showing the current value of a row.
+class _ValuePill extends StatelessWidget {
+  const _ValuePill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: context.palette.primarySoft,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label,
+          style: context.text.labelMedium
+              ?.copyWith(color: context.colors.primary)),
+    );
+  }
+}
+
+/// Segmented choice with a filled selected option.
+class _Choice<T> extends StatelessWidget {
+  const _Choice({
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final T value;
+  final List<(T, String, IconData?)> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: palette.surfaceAlt,
+        borderRadius: AppRadius.medium,
+      ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: context.colors.primary),
-          const SizedBox(width: 8),
-          Text(
-            label.toUpperCase(),
-            style: context.text.labelSmall?.copyWith(
-              color: context.colors.primary,
-              // Spacing would break Arabic letter joining.
-              letterSpacing:
-                  Directionality.of(context) == TextDirection.rtl ? 0 : 1.1,
+          for (final (option, label, icon) in options)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(option),
+                child: AnimatedContainer(
+                  duration: AppMotion.fast,
+                  height: 38,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: option == value
+                        ? context.colors.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon,
+                            size: 16,
+                            color: option == value
+                                ? context.colors.onPrimary
+                                : palette.textSecondary),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.labelMedium?.copyWith(
+                            color: option == value
+                                ? context.colors.onPrimary
+                                : palette.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );

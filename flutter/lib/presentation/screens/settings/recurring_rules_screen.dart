@@ -40,6 +40,7 @@ class RecurringRulesScreen extends ConsumerWidget {
         ],
       ),
       body: rules.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (items) => ListView(
@@ -51,21 +52,22 @@ class RecurringRulesScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
-              EmptyMessage(l10n.noRecurringRules, icon: Icons.event_repeat_outlined)
+              EmptyMessage(l10n.noRecurringRules,
+                  icon: Icons.event_repeat_outlined)
             else
               ...items.map(
                 (rule) {
                   final isAutoSave = rule.savingsGoalId != null;
                   final target = isAutoSave
-                      ? l10n.autoSaveInto(
-                          goalNames[rule.savingsGoalId] ?? '—')
+                      ? l10n.autoSaveInto(goalNames[rule.savingsGoalId] ?? '—')
                       : subcategoryLabel(l10n, rule.subcategory);
                   return AppCard(
                     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: CategoryIcon(
-                        color: isAutoSave ? AppColors.savings : AppColors.primary,
+                        color:
+                            isAutoSave ? AppColors.savings : AppColors.primary,
                         icon: isAutoSave
                             ? Icons.savings_outlined
                             : Icons.repeat_rounded,
@@ -128,7 +130,8 @@ class RecurringRulesScreen extends ConsumerWidget {
 enum RuleKind { expense, autoSave }
 
 class AddRecurringRuleDialog extends ConsumerStatefulWidget {
-  const AddRecurringRuleDialog({this.initialKind = RuleKind.expense, super.key});
+  const AddRecurringRuleDialog(
+      {this.initialKind = RuleKind.expense, super.key});
 
   final RuleKind initialKind;
 
@@ -139,6 +142,7 @@ class AddRecurringRuleDialog extends ConsumerStatefulWidget {
 
 class _AddRecurringRuleDialogState
     extends ConsumerState<AddRecurringRuleDialog> {
+  bool showErrors = false;
   final titleController = TextEditingController();
   final amountController = TextEditingController();
   late RuleKind kind = widget.initialKind;
@@ -171,14 +175,20 @@ class _AddRecurringRuleDialogState
   Future<void> save() async {
     final l10n = context.l10n;
     final amount = parseCurrencyMinor(amountController.text, currency);
-    if (amount == null || amount <= 0) return;
+    if (amount == null || amount <= 0) {
+      setState(() => showErrors = true);
+      return;
+    }
     if (kind == RuleKind.autoSave && goal == null) return;
     final title = titleController.text.trim().isNotEmpty
         ? titleController.text.trim()
         : kind == RuleKind.autoSave
             ? l10n.autoSaveInto(goal!.title)
             : '';
-    if (title.isEmpty) return;
+    if (title.isEmpty) {
+      setState(() => showErrors = true);
+      return;
+    }
     await ref.read(budgetRepositoryProvider).addRecurringRule(
           title: title,
           categoryType: kind == RuleKind.autoSave ? 'savings' : 'monthly',
@@ -186,8 +196,8 @@ class _AddRecurringRuleDialogState
           amountMinor: amount,
           currency: currency,
           frequency: frequency,
-          nextDueDate: DateTime(
-              nextDueDate.year, nextDueDate.month, nextDueDate.day),
+          nextDueDate:
+              DateTime(nextDueDate.year, nextDueDate.month, nextDueDate.day),
           savingsGoalId: kind == RuleKind.autoSave ? goal!.id : null,
         );
     invalidateMoneyProviders(ref);
@@ -220,14 +230,17 @@ class _AddRecurringRuleDialogState
                 ),
               ],
               selected: {kind},
-              onSelectionChanged: (value) =>
-                  setState(() => kind = value.first),
+              onSelectionChanged: (value) => setState(() => kind = value.first),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: titleController,
               decoration: InputDecoration(
                 labelText: l10n.titleLabel,
+                errorText: kind == RuleKind.expense
+                    ? requiredFieldError(
+                        context, showErrors, titleController.text)
+                    : null,
                 hintText: kind == RuleKind.expense ? l10n.recurringHint : null,
               ),
             ),
@@ -241,7 +254,8 @@ class _AddRecurringRuleDialogState
                   for (final cat in kExpenseSubcategories)
                     DropdownMenuItem(
                       value: cat['name'] as String,
-                      child: Text(subcategoryLabel(l10n, cat['name'] as String)),
+                      child:
+                          Text(subcategoryLabel(l10n, cat['name'] as String)),
                     ),
                 ],
                 onChanged: (value) =>
@@ -292,7 +306,11 @@ class _AddRecurringRuleDialogState
             const SizedBox(height: 12),
             TextField(
               controller: amountController,
-              decoration: InputDecoration(labelText: l10n.amountIn(currency)),
+              decoration: InputDecoration(
+                labelText: l10n.amountIn(currency),
+                errorText: amountFieldError(
+                    context, showErrors, amountController.text, currency),
+              ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),

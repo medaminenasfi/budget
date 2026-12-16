@@ -19,13 +19,16 @@ class ExchangeRatesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.exchangeRates)),
       body: rates.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (list) {
-          final byCurrency = {for (final rate in list) rate.targetCurrency: rate};
+          final byCurrency = {
+            for (final rate in list) rate.targetCurrency: rate
+          };
           return ListView(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.page, AppSpacing.xs, AppSpacing.page, AppSpacing.xxl),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.xs,
+                AppSpacing.page, AppSpacing.xxl),
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -48,8 +51,8 @@ class ExchangeRatesScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(currencySymbol(currency),
-                              style: context.text.titleSmall?.copyWith(
-                                  color: context.colors.primary)),
+                              style: context.text.titleSmall
+                                  ?.copyWith(color: context.colors.primary)),
                         ),
                         title: Text(byCurrency[currency] == null
                             ? currency
