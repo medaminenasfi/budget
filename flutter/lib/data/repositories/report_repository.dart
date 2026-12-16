@@ -13,7 +13,7 @@ enum ReportFormat { csv, pdf }
 class ReportScope {
   const ReportScope({this.categoryType, this.from, this.to});
 
-  /// 'monthly', 'special', 'travel', 'savings', 'debt' or null for all.
+  /// 'monthly', 'special', 'travel', 'savings' or null for all.
   final String? categoryType;
 
   /// Inclusive start / exclusive end; null means unbounded.
@@ -36,7 +36,7 @@ class ReportFile {
 }
 
 /// Minor units → major units string: TND has 3 decimals, others 2.
-String formatMinor(int minor, String currency) {
+String reportAmount(int minor, String currency) {
   final digits = currency == 'TND' ? 3 : 2;
   final divisor = currency == 'TND' ? 1000 : 100;
   return (minor / divisor).toStringAsFixed(digits);
@@ -46,12 +46,12 @@ String _date(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
 
-const _categoryNames = {
+/// Categories that appear in reports (the debt tracker was removed).
+const reportCategories = {
   'monthly': 'Monthly Expenses',
   'special': 'Special Purchases',
   'travel': 'Travel',
   'savings': 'Savings',
-  'debt': 'Debt Tracker',
 };
 
 /// CSV / PDF export per category or for the whole app (spec §6, Phase 7).
@@ -73,17 +73,6 @@ class ReportRepository {
     'Purchased',
   ];
 
-  static const debtHeader = [
-    'Created',
-    'Person',
-    'Direction',
-    'Amount',
-    'Currency',
-    'Amount (TND)',
-    'Due',
-    'Settled',
-  ];
-
   /// Transaction rows (without header), oldest first.
   Future<List<List<String>>> transactionRows(ReportScope scope) async {
     final categories = {
@@ -97,21 +86,19 @@ class ReportRepository {
         .get();
     return [
       for (final t in rows)
-        if (scope.includes(categories[t.categoryId] ?? '') &&
-            categories[t.categoryId] != 'debt' &&
+        if (reportCategories.containsKey(categories[t.categoryId]) &&
+            scope.includes(categories[t.categoryId]!) &&
             scope.inRange(t.date))
           [
             _date(t.date),
-            _categoryNames[categories[t.categoryId]] ??
-                categories[t.categoryId] ??
-                '',
+            reportCategories[categories[t.categoryId]]!,
             t.title,
             t.subcategory ?? '',
             t.tripId == null ? '' : trips[t.tripId] ?? '',
-            formatMinor(t.amountMinor, t.currency),
+            reportAmount(t.amountMinor, t.currency),
             t.currency,
             t.exchangeRate.toString(),
-            formatMinor(t.convertedAmountMinor, 'TND'),
+            reportAmount(t.convertedAmountMinor, 'TND'),
             categories[t.categoryId] == 'special'
                 ? (t.isPurchased ? 'yes' : 'no')
                 : '',
@@ -119,122 +106,79 @@ class ReportRepository {
     ];
   }
 
-  /// Debt rows (without header), oldest first. Empty unless the scope
-  /// covers the debt tracker.
-  Future<List<List<String>>> debtRows(ReportScope scope) async {
-    if (!scope.includes('debt')) return const [];
-    final debts = await (_db.select(_db.debts)
-          ..orderBy([(d) => OrderingTerm.asc(d.dateCreated)]))
-        .get();
-    return [
-      for (final d in debts)
-        if (scope.inRange(d.dateCreated))
-          [
-            _date(d.dateCreated),
-            d.personName,
-            d.direction == 'i_owe' ? 'I owe' : 'Owed to me',
-            formatMinor(d.amountMinor, d.currency),
-            d.currency,
-            formatMinor(d.convertedAmountMinor, 'TND'),
-            d.dueDate == null ? '' : _date(d.dueDate!),
-            d.settled ? 'yes' : 'no',
-          ],
-    ];
-  }
-
-  String _baseName(ReportScope scope, DateTime now) {
-    final what = scope.categoryType ?? 'full';
-    return 'budget_report_${what}_${_date(now)}';
-  }
-
   Future<ReportFile> build(ReportScope scope, ReportFormat format,
       {DateTime? now}) async {
     now ??= DateTime.now();
-    final transactions = await transactionRows(scope);
-    final debts = await debtRows(scope);
-    final name = _baseName(scope, now);
+    final rows = await transactionRows(scope);
+    final name = 'budget_report_${scope.categoryType ?? 'full'}_${_date(now)}';
     switch (format) {
       case ReportFormat.csv:
-        return ReportFile('$name.csv', _csv(scope, transactions, debts),
-            'text/csv');
+        return ReportFile('$name.csv', _csv(rows), 'text/csv');
       case ReportFormat.pdf:
-        return ReportFile('$name.pdf',
-            await _pdf(scope, transactions, debts, now), 'application/pdf');
+        return ReportFile(
+            '$name.pdf', await _pdf(scope, rows, now), 'application/pdf');
     }
   }
 
-  Uint8List _csv(ReportScope scope, List<List<String>> transactions,
-      List<List<String>> debts) {
-    final rows = <List<String>>[];
-    if (scope.categoryType != 'debt') {
-      rows
-        ..add(transactionHeader)
-        ..addAll(transactions);
-    }
-    if (debts.isNotEmpty || scope.categoryType == 'debt') {
-      if (rows.isNotEmpty) rows.add(const []);
-      rows
-        ..add(debtHeader)
-        ..addAll(debts);
-    }
+  Uint8List _csv(List<List<String>> rows) {
     // BOM so Excel opens the UTF-8 file (Arabic / accented titles) correctly.
-    return Uint8List.fromList(
-        [0xEF, 0xBB, 0xBF, ...utf8.encode(Csv().encode(rows))]);
+    return Uint8List.fromList([
+      0xEF,
+      0xBB,
+      0xBF,
+      ...utf8.encode(Csv().encode([transactionHeader, ...rows])),
+    ]);
   }
 
-  Future<Uint8List> _pdf(ReportScope scope, List<List<String>> transactions,
-      List<List<String>> debts, DateTime now) async {
+  Future<Uint8List> _pdf(
+      ReportScope scope, List<List<String>> rows, DateTime now) async {
     final title = scope.categoryType == null
         ? 'Smart Budget Manager - Full report'
-        : 'Smart Budget Manager - ${_categoryNames[scope.categoryType] ?? scope.categoryType}';
+        : 'Smart Budget Manager - ${reportCategories[scope.categoryType] ?? scope.categoryType}';
     final period = [
       if (scope.from != null) 'from ${_date(scope.from!)}',
       if (scope.to != null)
         'to ${_date(scope.to!.subtract(const Duration(days: 1)))}',
     ].join(' ');
-    final totalTnd = transactions.fold<double>(
+    final totalTnd = rows.fold<double>(
         0, (sum, row) => sum + (double.tryParse(row[8]) ?? 0));
+    const teal = PdfColor.fromInt(0xFF176B65);
 
     final doc = pw.Document(title: title);
     doc.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4.landscape,
       build: (context) => [
-        pw.Header(level: 0, text: title),
-        pw.Text('Generated ${_date(now)}${period.isEmpty ? '' : ' - $period'}'),
-        pw.SizedBox(height: 12),
-        if (scope.categoryType != 'debt') ...[
-          pw.Header(level: 1, text: 'Transactions (${transactions.length})'),
-          if (transactions.isEmpty)
-            pw.Text('No transactions.')
-          else
-            pw.TableHelper.fromTextArray(
-              headers: transactionHeader,
-              data: transactions,
-              cellStyle: const pw.TextStyle(fontSize: 8),
-              headerStyle:
-                  const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-            ),
-          pw.SizedBox(height: 6),
-          pw.Text('Total: ${totalTnd.toStringAsFixed(3)} TND',
-              style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-        ],
-        if (scope.includes('debt')) ...[
-          pw.SizedBox(height: 12),
-          pw.Header(level: 1, text: 'Debts (${debts.length})'),
-          if (debts.isEmpty)
-            pw.Text('No debts.')
-          else
-            pw.TableHelper.fromTextArray(
-              headers: debtHeader,
-              data: debts,
-              cellStyle: const pw.TextStyle(fontSize: 8),
-              headerStyle:
-                  const pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-            ),
-        ],
+        pw.Text(title,
+            style: const pw.TextStyle(
+                fontSize: 20, fontWeight: pw.FontWeight.bold, color: teal)),
+        pw.SizedBox(height: 4),
+        pw.Text('Generated ${_date(now)}${period.isEmpty ? '' : ' - $period'}',
+            style: const pw.TextStyle(color: PdfColors.grey700)),
+        pw.SizedBox(height: 16),
+        if (rows.isEmpty)
+          pw.Text('No transactions.')
+        else
+          pw.TableHelper.fromTextArray(
+            headers: transactionHeader,
+            data: rows,
+            border: null,
+            headerDecoration: const pw.BoxDecoration(color: teal),
+            headerStyle: const pw.TextStyle(
+                fontSize: 8,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white),
+            cellStyle: const pw.TextStyle(fontSize: 8),
+            rowDecoration: const pw.BoxDecoration(
+                border: pw.Border(
+                    bottom: pw.BorderSide(color: PdfColors.grey300, width: .5))),
+          ),
+        pw.SizedBox(height: 10),
+        pw.Text(
+            '${rows.length} transactions - Total: '
+            '${totalTnd.toStringAsFixed(3)} TND',
+            style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
       ],
     ));
     return doc.save();
   }
 }
-

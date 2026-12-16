@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/notification_service.dart';
+import '../core/theme/app_theme.dart';
 import '../data/local/database.dart';
 import '../data/models/default_categories.dart';
 import '../data/repositories/backup_repository.dart';
@@ -596,36 +597,6 @@ final contributionsProvider = FutureProvider.autoDispose
   return ref.watch(budgetRepositoryProvider).contributions(goalId);
 });
 
-final debtsProvider = FutureProvider.autoDispose<List<Debt>>((ref) async {
-  final repository = ref.watch(budgetRepositoryProvider);
-  final database = ref.watch(databaseProvider);
-  await database.seedCategories();
-  return repository.debts();
-});
-
-final settledDebtsProvider =
-    FutureProvider.autoDispose<List<Debt>>((ref) async {
-  final repository = ref.watch(budgetRepositoryProvider);
-  return repository.debts(settled: true);
-});
-
-/// Home dashboard debt badge (spec §6): net position across all debts.
-final debtTotalsProvider =
-    FutureProvider.autoDispose<({int owe, int owed})>((ref) async {
-  final debts = await ref.watch(debtsProvider.future);
-  var owe = 0;
-  var owed = 0;
-  for (final debt in debts) {
-    if (debt.settled) continue;
-    if (debt.direction == 'i_owe') {
-      owe += debt.convertedAmountMinor;
-    } else {
-      owed += debt.convertedAmountMinor;
-    }
-  }
-  return (owe: owe, owed: owed);
-});
-
 /// Six-month trend data for the Home dashboard chart (Phase 3).
 final sixMonthTrendProvider =
     FutureProvider.autoDispose<List<TrendPoint>>((ref) async {
@@ -651,8 +622,6 @@ void invalidateMoneyProviders(WidgetRef ref) {
   ref.invalidate(tripsProvider);
   ref.invalidate(savingsSummaryProvider);
   ref.invalidate(savingsRecordsProvider);
-  ref.invalidate(debtsProvider);
-  ref.invalidate(settledDebtsProvider);
   ref.invalidate(recurringRulesProvider);
 }
 
@@ -705,15 +674,24 @@ String minorToInput(int minor, String currency) =>
 int? parseTnd(String value) => parseCurrencyMinor(value, 'TND');
 
 /// Muted text color that adapts to the current brightness (dark mode).
-Color subtleTextColor(BuildContext context) {
-  return Theme.of(context).brightness == Brightness.dark
-      ? Colors.white70
-      : Colors.black54;
-}
+Color subtleTextColor(BuildContext context) => context.palette.textSecondary;
 
 /// Elevated surface color (cards, panels) that adapts to dark mode.
-Color surfaceCardColor(BuildContext context) {
-  return Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF232935)
-      : Colors.white;
-}
+Color surfaceCardColor(BuildContext context) => context.palette.surface;
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+
+/// Bottom-navigation destinations of the main shell, in order.
+enum AppTab { home, expenses, plans, settings }
+
+/// Sections of the Plans tab, in order.
+enum PlanSection { purchases, travel, savings }
+
+/// Selected bottom-navigation tab.
+final appTabProvider = StateProvider<AppTab>((ref) => AppTab.home);
+
+/// Selected section inside the Plans tab.
+final planSectionProvider =
+    StateProvider<PlanSection>((ref) => PlanSection.purchases);

@@ -1050,4 +1050,111 @@ class AppLocalizationsEn extends AppLocalizations {
   String exportFailed(String error) {
     return 'Export failed: $error';
   }
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navExpenses => 'Expenses';
+
+  @override
+  String get navPurchases => 'Purchases';
+
+  @override
+  String get monthOverview => 'Monthly overview';
+
+  @override
+  String get spentThisMonth => 'Spent this month';
+
+  @override
+  String get quickActions => 'Quick actions';
+
+  @override
+  String get yourBudgets => 'Your budgets';
+
+  @override
+  String get transactions => 'Transactions';
+
+  @override
+  String get analytics => 'Analytics';
+
+  @override
+  String get byCategory => 'By category';
+
+  @override
+  String get byWeek => 'By week';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get seeAll => 'See all';
+
+  @override
+  String get setBudget => 'Set budget';
+
+  @override
+  String get noBudgetHint =>
+      'Set a monthly budget to see what\'s left to spend.';
+
+  @override
+  String get expenseShort => 'Expense';
+
+  @override
+  String get purchaseShort => 'Purchase';
+
+  @override
+  String get tripShort => 'Trip';
+
+  @override
+  String get goalShort => 'Goal';
+
+  @override
+  String get savingsProgress => 'Savings progress';
+
+  @override
+  String get tripsLabel => 'Trips';
+
+  @override
+  String get inProgress => 'In progress';
+
+  @override
+  String get completed => 'Completed';
+
+  @override
+  String get overBudget => 'Over budget';
+
+  @override
+  String get onTrack => 'On track';
+
+  @override
+  String get noTripsHint =>
+      'Plan a trip budget and track its expenses in any currency.';
+
+  @override
+  String ofBudget(String amount) {
+    return 'of $amount';
+  }
+
+  @override
+  String overBudgetBy(String amount) {
+    return 'Over budget by $amount';
+  }
+
+  @override
+  String leftToSpend(String amount) {
+    return '$amount left to spend';
+  }
+
+  @override
+  String get navPlans => 'Plans';
+
+  @override
+  String get plansSubtitle => 'Purchases, trips and savings goals';
+
+  @override
+  String get navSettings => 'Settings';
 }

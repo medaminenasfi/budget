@@ -5,6 +5,7 @@ import '../../../core/l10n.dart';
 import '../../../data/models/default_categories.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../logic/budget_providers.dart';
+import '../../widgets/ui_kit.dart';
 
 // ---------------------------------------------------------------------------
 // Onboarding — multi-step first-launch flow
@@ -142,10 +143,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor:
-          dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxHeight < 80 || constraints.maxWidth < 80) {
@@ -168,7 +166,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         borderRadius: BorderRadius.circular(2),
                         color: i <= _page
                             ? theme.colorScheme.primary
-                            : (dark ? Colors.white24 : Colors.black12),
+                            : context.palette.surfaceAlt,
                       ),
                     ),
                   );
@@ -251,10 +249,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              filled: true,
-              fillColor: surfaceCardColor(context),
             ),
           ),
           if (_error != null) ...[
@@ -262,17 +256,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: context.palette.error.withAlpha(25),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.red, size: 18),
+                  Icon(Icons.error_outline, color: context.palette.error, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Text(_error!,
-                          style: const TextStyle(color: Colors.red))),
+                          style: TextStyle(color: context.palette.error))),
                 ],
               ),
             ),
@@ -283,9 +276,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             height: 52,
             child: FilledButton(
               onPressed: _loading ? null : _nextPage,
-              style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12))),
               child: Text(context.l10n.continueLabel,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
@@ -309,9 +299,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: OutlinedButton.icon(
               onPressed: _loading ? null : _googleSignIn,
               style: OutlinedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                side: const BorderSide(color: Colors.black12),
+                side: BorderSide(color: context.palette.border),
                 backgroundColor: surfaceCardColor(context),
               ),
               icon: const GoogleGIcon(),
@@ -354,10 +342,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.regionCountry,
               prefixIcon: const Icon(Icons.public_outlined),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              filled: true,
-              fillColor: surfaceCardColor(context),
             ),
             items: kRegions
                 .map((r) => DropdownMenuItem(value: r, child: Text(r)))
@@ -371,10 +355,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             decoration: InputDecoration(
               labelText: context.l10n.preferredCurrency,
               prefixIcon: const Icon(Icons.attach_money_outlined),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              filled: true,
-              fillColor: surfaceCardColor(context),
             ),
             items: kSupportedCurrencies
                 .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -386,17 +366,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: context.palette.error.withAlpha(25),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.red, size: 18),
+                  Icon(Icons.error_outline, color: context.palette.error, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                       child: Text(_error!,
-                          style: const TextStyle(color: Colors.red))),
+                          style: TextStyle(color: context.palette.error))),
                 ],
               ),
             ),
@@ -407,9 +386,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             height: 52,
             child: FilledButton(
               onPressed: _loading ? null : _finish,
-              style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12))),
               child: _loading
                   ? const SizedBox(
                       width: 22,
@@ -456,10 +432,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
-        border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        filled: true,
-        fillColor: surfaceCardColor(context),
       ),
     );
   }
@@ -552,11 +524,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor:
-          dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxHeight < 80 || constraints.maxWidth < 80) {
@@ -596,10 +565,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   decoration: InputDecoration(
                     labelText: context.l10n.email,
                     prefixIcon: const Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    filled: true,
-                    fillColor: surfaceCardColor(context),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -621,10 +586,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: () =>
                           setState(() => _obscure = !_obscure),
                     ),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    filled: true,
-                    fillColor: surfaceCardColor(context),
                   ),
                   onSubmitted: (_) => _login(),
                 ),
@@ -633,17 +594,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: context.palette.error.withAlpha(25),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline,
-                            color: Colors.red, size: 18),
+                        Icon(Icons.error_outline, color: context.palette.error, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                             child: Text(_error!,
-                                style: const TextStyle(color: Colors.red))),
+                                style: TextStyle(color: context.palette.error))),
                       ],
                     ),
                   ),
@@ -654,9 +614,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: 52,
                   child: FilledButton(
                     onPressed: _loading ? null : _login,
-                    style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12))),
                     child: _loading
                         ? const SizedBox(
                             width: 22,
@@ -689,9 +646,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _loading ? null : _googleLogin,
                     style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      side: const BorderSide(color: Colors.black12),
+                      side: BorderSide(color: context.palette.border),
                       backgroundColor: surfaceCardColor(context),
                     ),
                     icon: const GoogleGIcon(),
@@ -756,10 +711,6 @@ class BiometricSetupScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor:
-          Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF171B22)
-              : const Color(0xFFF7F5F0),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -801,9 +752,6 @@ class BiometricSetupScreen extends ConsumerWidget {
                   label: Text(context.l10n.enableBiometrics,
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600)),
-                  style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12))),
                 ),
               ),
               const SizedBox(height: 14),

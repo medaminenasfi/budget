@@ -10,6 +10,7 @@ import '../../../data/repositories/budget_repository.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/charts.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class MonthlyExpensesScreen extends ConsumerWidget {
   const MonthlyExpensesScreen({super.key});
@@ -22,23 +23,17 @@ class MonthlyExpensesScreen extends ConsumerWidget {
     final expenses = ref.watch(filteredMonthlyExpensesProvider);
     final allExpenses = ref.watch(monthlyExpensesProvider);
     final filterVisible = ref.watch(filterVisibleProvider);
+    final hasFilters = _hasActiveFilters(ref);
+
+    void addExpense() => showDialog<void>(
+          context: context,
+          builder: (_) => const AddExpenseDialog(),
+        );
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.monthlyExpenses),
         actions: [
-          IconButton(
-            tooltip: l10n.filters,
-            onPressed: () =>
-                ref.read(filterVisibleProvider.notifier).state = !filterVisible,
-            icon: Badge(
-              isLabelVisible: _hasActiveFilters(ref),
-              smallSize: 8,
-              backgroundColor: Colors.orange,
-              child: Icon(
-                  filterVisible ? Icons.filter_list_off : Icons.filter_list),
-            ),
-          ),
           IconButton(
             tooltip: l10n.setMonthlyBudget,
             onPressed: () => showDialog<void>(
@@ -47,6 +42,7 @@ class MonthlyExpensesScreen extends ConsumerWidget {
             ),
             icon: const Icon(Icons.account_balance_wallet_outlined),
           ),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: summary.when(
@@ -56,60 +52,129 @@ class MonthlyExpensesScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
           data: (items) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+            padding: AppSpacing.pagePadding,
             children: [
               _MonthSelector(selectedMonth: selectedMonth),
-              const SizedBox(height: 14),
-              _MonthlyBudgetSummary(summary: monthlySummary),
-              const SizedBox(height: 18),
-              TextField(
-                decoration: InputDecoration(
-                  labelText: l10n.searchExpenses,
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: ref.watch(monthlySearchProvider).isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: l10n.clearSearch,
-                          onPressed: () => ref
-                              .read(monthlySearchProvider.notifier)
-                              .state = '',
-                          icon: const Icon(Icons.clear),
-                        ),
-                ),
+              const SizedBox(height: AppSpacing.md),
+              SummaryMetricsCard(summary: monthlySummary),
+              const SizedBox(height: AppSpacing.md),
+              AppSearchField(
+                hint: l10n.searchExpenses,
+                initialValue: ref.read(monthlySearchProvider),
                 onChanged: (value) =>
                     ref.read(monthlySearchProvider.notifier).state = value,
+                trailing: SquareIconButton(
+                  icon: Icons.tune_rounded,
+                  tooltip: l10n.filters,
+                  active: filterVisible,
+                  badge: hasFilters && !filterVisible,
+                  onPressed: () => ref
+                      .read(filterVisibleProvider.notifier)
+                      .state = !filterVisible,
+                ),
               ),
-              const SizedBox(height: 10),
               AnimatedSize(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
+                duration: AppMotion.medium,
+                curve: AppMotion.curve,
+                alignment: Alignment.topCenter,
                 child: filterVisible
-                    ? _MonthlyFilterPanel(
-                        allItems: allExpenses.valueOrNull ?? const [])
-                    : const SizedBox.shrink(),
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: _MonthlyFilterPanel(
+                            allItems: allExpenses.valueOrNull ?? const []),
+                      )
+                    : const SizedBox(width: double.infinity),
               ),
-              if (filterVisible) const SizedBox(height: 14),
-              SpendingPieChart(items: items),
-              if (items.isNotEmpty) const SizedBox(height: 12),
-              WeeklySpendingBarChart(items: items),
-              if (items.isNotEmpty) const SizedBox(height: 18),
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                SpendingAnalyticsCard(items: items),
+              ],
+              SectionHeader(
+                l10n.transactions,
+                trailing: items.isEmpty
+                    ? null
+                    : StatusPill(
+                        label: '${items.length}',
+                        color: context.colors.primary),
+              ),
               if (items.isEmpty)
-                EmptyMessage(l10n.noExpensesYet)
+                EmptyMessage(
+                  l10n.noExpensesYet,
+                  icon: Icons.receipt_long_outlined,
+                  actionLabel: hasFilters ? null : l10n.addExpense,
+                  onAction: addExpense,
+                )
               else
-                ...items.map((item) => _ExpenseTile(item: item)),
+                ..._groupByDay(context, items),
             ],
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-expenses',
         tooltip: l10n.addExpense,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const AddExpenseDialog(),
-        ),
-        child: const Icon(Icons.add),
+        onPressed: addExpense,
+        child: const Icon(Icons.add_rounded),
       ),
     );
+  }
+
+  /// Day headers ("Today", "Yesterday", date) with that day's expenses in
+  /// one grouped card.
+  List<Widget> _groupByDay(BuildContext context, List<BudgetTransaction> items) {
+    final l10n = context.l10n;
+    final groups = <DateTime, List<BudgetTransaction>>{};
+    for (final item in items) {
+      final day = DateTime(item.date.year, item.date.month, item.date.day);
+      groups.putIfAbsent(day, () => []).add(item);
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    String label(DateTime day) {
+      if (day == today) return l10n.today;
+      if (day == today.subtract(const Duration(days: 1))) return l10n.yesterday;
+      return shortDate(day);
+    }
+
+    return [
+      for (final entry in groups.entries) ...[
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+              start: 4, top: AppSpacing.xs, bottom: AppSpacing.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label(entry.key).toUpperCase(),
+                    style: context.text.labelSmall),
+              ),
+              Consumer(
+                builder: (context, ref, _) => Text(
+                  formatAmount(
+                      entry.value.fold<int>(
+                          0, (sum, e) => sum + e.convertedAmountMinor),
+                      ref.watch(appCurrencyProvider)),
+                  style: context.text.labelSmall
+                      ?.copyWith(fontFeatures: AppTypography.tabular),
+                ),
+              ),
+            ],
+          ),
+        ),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < entry.value.length; i++) ...[
+                if (i > 0)
+                  const Divider(indent: 72, endIndent: AppSpacing.md),
+                _ExpenseTile(item: entry.value[i]),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+      ],
+    ];
   }
 
   bool _hasActiveFilters(WidgetRef ref) {
@@ -129,87 +194,84 @@ class _ExpenseTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Dismissible(
-        key: ValueKey(item.id),
-        background: deleteBackground(),
-        direction: DismissDirection.endToStart,
-        onDismissed: (_) async {
-          await ref.read(budgetRepositoryProvider).deleteExpense(item.id);
-          await deleteReceipt(item.receiptPhotoPath);
-          invalidateMoneyProviders(ref);
-        },
-        child: Card(
-          elevation: 0,
-          color: surfaceCardColor(context),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: const Color(0xFFEF8354).withAlpha(38),
-              child: Text(
-                _categoryEmoji(item.subcategory),
-                style: const TextStyle(fontSize: 18),
+    final palette = context.palette;
+    return Dismissible(
+      key: ValueKey(item.id),
+      background: deleteBackground(),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) async {
+        await ref.read(budgetRepositoryProvider).deleteExpense(item.id);
+        await deleteReceipt(item.receiptPhotoPath);
+        invalidateMoneyProviders(ref);
+      },
+      child: InkWell(
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) => AddExpenseDialog(initial: item),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          child: Row(
+            children: [
+              CategoryIcon(
+                icon: subcategoryIcon(item.subcategory),
+                color: subcategoryColor(item.subcategory),
               ),
-            ),
-            title: Text(item.title,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Wrap(
-              spacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  '${subcategoryLabel(l10n, item.subcategory)} · ${shortDate(item.date)}',
-                  style: TextStyle(color: subtleTextColor(context)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title,
+                        style: context.text.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            subcategoryLabel(l10n, item.subcategory),
+                            style: context.text.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (item.isRecurring) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: l10n.recurringBadge,
+                            child: Icon(Icons.repeat_rounded,
+                                size: 14, color: palette.textSecondary),
+                          ),
+                        ],
+                        if (item.receiptPhotoPath != null) ...[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () =>
+                                showReceipt(context, item.receiptPhotoPath!),
+                            child: Icon(Icons.receipt_long_rounded,
+                                size: 15, color: context.colors.primary),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
-                if (item.isRecurring)
-                  Tooltip(
-                    message: l10n.recurringBadge,
-                    child: Icon(Icons.repeat,
-                        size: 14, color: subtleTextColor(context)),
-                  ),
-                if (item.receiptPhotoPath != null)
-                  InkWell(
-                    onTap: () => showReceipt(context, item.receiptPhotoPath!),
-                    child: Icon(Icons.receipt_long,
-                        size: 16, color: Theme.of(context).colorScheme.primary),
-                  ),
-              ],
-            ),
-            trailing: TransactionAmount(
-              amountMinor: item.amountMinor,
-              currency: item.currency,
-              convertedMinor: item.convertedAmountMinor,
-            ),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => AddExpenseDialog(initial: item),
-            ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              TransactionAmount(
+                amountMinor: item.amountMinor,
+                currency: item.currency,
+                convertedMinor: item.convertedAmountMinor,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-String _categoryEmoji(String? subcategory) {
-  const map = {
-    'Food & Dining': '🍽️',
-    'Groceries': '🛒',
-    'Transport': '🚗',
-    'Shopping': '🛍️',
-    'Bills & Utilities': '📃',
-    'Rent / Housing': '🏠',
-    'Health': '💊',
-    'Entertainment': '🎬',
-    'Education': '📚',
-    'Travel': '✈️',
-    'Subscriptions': '📱',
-    'Personal Care': '🧴',
-    'Family': '👨‍👩‍👧',
-  };
-  return map[subcategory] ?? '💰';
 }
 
 // ---------------------------------------------------------------------------
@@ -235,44 +297,59 @@ class _MonthSelector extends ConsumerWidget {
     final now = DateTime.now();
     final isCurrentOrFuture = selectedMonth.year > now.year ||
         (selectedMonth.year == now.year && selectedMonth.month >= now.month);
-    return Container(
-      decoration: BoxDecoration(
-        color: surfaceCardColor(context),
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left),
+            tooltip: MaterialLocalizations.of(context).previousMonthTooltip,
+            icon: const Icon(Icons.chevron_left_rounded),
             onPressed: () => _go(
                 ref, DateTime(selectedMonth.year, selectedMonth.month - 1)),
           ),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () async {
-              final picked = await _pickMonthYear(context, selectedMonth);
-              if (picked != null) _go(ref, picked);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  Icon(Icons.calendar_month,
-                      size: 18, color: theme.colorScheme.primary),
-                  const SizedBox(width: 6),
-                  Text(
-                    monthYearLabel(context, selectedMonth),
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  Icon(Icons.arrow_drop_down, color: theme.colorScheme.primary),
-                ],
+          Expanded(
+            child: InkWell(
+              borderRadius: AppRadius.medium,
+              onTap: () async {
+                final picked = await _pickMonthYear(context, selectedMonth);
+                if (picked != null) _go(ref, picked);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.calendar_month_outlined,
+                        size: 18, color: theme.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    AnimatedSwitcher(
+                      duration: AppMotion.fast,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween(
+                                  begin: const Offset(0, 0.25),
+                                  end: Offset.zero)
+                              .animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        monthYearLabel(context, selectedMonth),
+                        key: ValueKey(selectedMonth),
+                        style: context.text.titleMedium,
+                      ),
+                    ),
+                    Icon(Icons.expand_more_rounded,
+                        size: 20, color: context.palette.textSecondary),
+                  ],
+                ),
               ),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_right),
+            tooltip: MaterialLocalizations.of(context).nextMonthTooltip,
+            icon: const Icon(Icons.chevron_right_rounded),
             onPressed: isCurrentOrFuture
                 ? null
                 : () => _go(ref,
@@ -348,14 +425,14 @@ class _MonthSelector extends ConsumerWidget {
                             color: isSelected
                                 ? Theme.of(context).colorScheme.primary
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: AppRadius.small,
                           ),
                           child: Center(
                             child: Text(
                               shortMonthLabel(context, month),
                               style: TextStyle(
                                 color: isFuture
-                                    ? Colors.grey
+                                    ? context.palette.textMuted
                                     : isSelected
                                         ? Theme.of(context)
                                             .colorScheme
@@ -447,25 +524,16 @@ class _MonthlyFilterPanelState extends ConsumerState<_MonthlyFilterPanel> {
         ref.watch(monthlyMinAmountProvider) != null ||
         ref.watch(monthlyMaxAmountProvider) != null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: surfaceCardColor(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      padding: const EdgeInsets.all(16),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.filter_alt_outlined,
-                  size: 18, color: subtleTextColor(context)),
-              const SizedBox(width: 6),
-              Text(l10n.filters,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: subtleTextColor(context))),
+              Icon(Icons.tune_rounded,
+                  size: 18, color: context.palette.textSecondary),
+              const SizedBox(width: 8),
+              Text(l10n.filters, style: context.text.titleSmall),
               const Spacer(),
               if (hasFilters)
                 TextButton.icon(
@@ -482,8 +550,8 @@ class _MonthlyFilterPanelState extends ConsumerState<_MonthlyFilterPanel> {
                   icon: const Icon(Icons.clear, size: 16),
                   label: Text(l10n.clearAll),
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                      padding: EdgeInsets.zero),
+                      foregroundColor: context.palette.error,
+                      visualDensity: VisualDensity.compact),
                 ),
             ],
           ),
@@ -576,7 +644,7 @@ class _MonthlyFilterPanelState extends ConsumerState<_MonthlyFilterPanel> {
                     selectedRange;
               }
             },
-            icon: const Icon(Icons.date_range, size: 18),
+            icon: const Icon(Icons.date_range_outlined, size: 18),
             label: Text(
               dateRange == null
                   ? l10n.dateRange
@@ -589,37 +657,6 @@ class _MonthlyFilterPanelState extends ConsumerState<_MonthlyFilterPanel> {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Monthly budget summary
-// ---------------------------------------------------------------------------
-
-class _MonthlyBudgetSummary extends ConsumerWidget {
-  const _MonthlyBudgetSummary({required this.summary});
-
-  final CategorySummary summary;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedMonth = ref.watch(selectedMonthProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
-          child: Text(
-            monthYearLabel(context, selectedMonth),
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        SummaryMetricsCard(summary: summary),
-      ],
     );
   }
 }

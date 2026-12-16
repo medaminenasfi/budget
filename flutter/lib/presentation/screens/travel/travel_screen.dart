@@ -10,33 +10,43 @@ import '../../../data/repositories/budget_repository.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/charts.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class TravelScreen extends ConsumerWidget {
-  const TravelScreen({super.key});
+  const TravelScreen({this.embedded = false, super.key});
+
+  /// Inside the Plans tab the screen shows no app bar of its own.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final trips = ref.watch(tripsProvider);
     final currency = ref.watch(appCurrencyProvider);
+    void addTrip() => showDialog<void>(
+          context: context,
+          builder: (_) => const AddTripDialog(),
+        );
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.travel)),
+      appBar: embedded ? null : AppBar(title: Text(l10n.travel)),
       body: trips.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (list) => list.isEmpty
-            ? EmptyMessage(l10n.noTrips)
+            ? EmptyMessage(
+                l10n.noTripsHint,
+                icon: Icons.flight_takeoff_rounded,
+                actionLabel: l10n.addTrip,
+                onAction: addTrip,
+              )
             : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                padding: AppSpacing.pagePadding,
                 itemCount: list.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                separatorBuilder: (_, __) =>
+                    const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   final progress = list[index];
                   final trip = progress.trip;
-                  final ratio = progress.budgetMinor <= 0
-                      ? 0.0
-                      : (progress.spentMinor / progress.budgetMinor)
-                          .clamp(0.0, 1.0);
                   return Dismissible(
                     key: ValueKey(trip.id),
                     direction: DismissDirection.endToStart,
@@ -52,59 +62,17 @@ class TravelScreen extends ConsumerWidget {
                       }
                       invalidateMoneyProviders(ref);
                     },
-                    child: Card(
-                      elevation: 0,
-                      color: surfaceCardColor(context),
-                      child: ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.flight)),
-                        title: Text(trip.destination,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l10n.tripDates(shortDate(trip.startDate),
-                                shortDate(trip.endDate))),
-                            Text(l10n.budgetRemaining(
-                              formatAmount(progress.budgetMinor, currency),
-                              formatAmount(progress.remainingMinor, currency),
-                            )),
-                            const SizedBox(height: 6),
-                            LinearProgressIndicator(
-                              value: ratio,
-                              color: progress.remainingMinor < 0
-                                  ? Colors.red.shade700
-                                  : null,
-                            ),
-                          ],
-                        ),
-                        isThreeLine: true,
-                        trailing: IconButton(
-                          tooltip: l10n.editTrip,
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => AddTripDialog(initial: trip),
-                          ),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => TripDetailsScreen(trip: trip),
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: _TripCard(progress: progress, currency: currency),
                   );
                 },
               ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-travel',
         tooltip: l10n.addTrip,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const AddTripDialog(),
-        ),
-        child: const Icon(Icons.add),
+        onPressed: addTrip,
+        icon: const Icon(Icons.add_rounded),
+        label: Text(l10n.addTrip),
       ),
     );
   }
@@ -124,6 +92,109 @@ class TravelScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TripCard extends StatelessWidget {
+  const _TripCard({required this.progress, required this.currency});
+
+  final TripProgress progress;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final trip = progress.trip;
+    final ratio = progress.budgetMinor <= 0
+        ? 0.0
+        : progress.spentMinor / progress.budgetMinor;
+    final over = progress.remainingMinor < 0;
+    final now = DateTime.now();
+    final active = !now.isBefore(trip.startDate) &&
+        !now.isAfter(trip.endDate.add(const Duration(days: 1)));
+    final finished = now.isAfter(trip.endDate.add(const Duration(days: 1)));
+    return AppCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => TripDetailsScreen(trip: trip)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const CategoryIcon(
+                  icon: Icons.flight_takeoff_rounded, color: AppColors.travel),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(trip.destination,
+                        style: context.text.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.tripDates(
+                          shortDate(trip.startDate), shortDate(trip.endDate)),
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (active || finished)
+                StatusPill(
+                  label: active ? l10n.inProgress : l10n.completed,
+                  color: active ? AppColors.travel : palette.textSecondary,
+                ),
+              IconButton(
+                tooltip: l10n.editTrip,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => AddTripDialog(initial: trip),
+                ),
+                icon: Icon(Icons.edit_outlined,
+                    size: 20, color: palette.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AnimatedProgressBar(
+            value: ratio,
+            height: 6,
+            color: over ? palette.error : AppColors.travel,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: MetricColumn(
+                  label: l10n.spent,
+                  value: formatAmount(progress.spentMinor, currency),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: MetricColumn(
+                  label: l10n.remaining,
+                  value: formatAmount(progress.remainingMinor, currency),
+                  valueColor: over ? palette.error : null,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${l10n.budget}: ${formatAmount(progress.budgetMinor, currency)}',
+            style: context.text.bodySmall
+                ?.copyWith(fontFeatures: AppTypography.tabular),
           ),
         ],
       ),
@@ -313,7 +384,7 @@ class TripDetailsScreen extends ConsumerWidget {
             final spent = items.fold(
                 0, (total, item) => total + item.convertedAmountMinor);
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              padding: AppSpacing.pagePadding,
               children: [
                 SummaryMetricsCard(
                   summary: CategorySummary(
@@ -328,21 +399,21 @@ class TripDetailsScreen extends ConsumerWidget {
                     spentMinor: spent,
                   ),
                 ),
-                const SizedBox(height: 18),
-                SpendingPieChart(items: items),
-                if (items.isNotEmpty) const SizedBox(height: 18),
-                TextField(
-                  decoration: InputDecoration(
-                    labelText: l10n.searchTravel,
-                    prefixIcon: const Icon(Icons.search),
-                  ),
+                if (items.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  SpendingPieChart(items: items),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                AppSearchField(
+                  hint: l10n.searchTravel,
                   onChanged: (value) => ref
                       .read(travelSearchProvider(trip.id).notifier)
                       .state = value,
                 ),
-                const SizedBox(height: 18),
+                SectionHeader(l10n.transactions),
                 if (visible.isEmpty)
-                  EmptyMessage(l10n.noTripExpenses)
+                  EmptyMessage(l10n.noTripExpenses,
+                      icon: Icons.luggage_outlined)
                 else
                   ...visible.map(
                     (item) => Dismissible(
@@ -357,40 +428,58 @@ class TripDetailsScreen extends ConsumerWidget {
                         ref.invalidate(travelExpensesProvider(trip.id));
                         invalidateMoneyProviders(ref);
                       },
-                      child: Card(
-                        elevation: 0,
-                        color: surfaceCardColor(context),
-                        child: ListTile(
-                          title: Text(item.title),
-                          subtitle: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                    '${subcategoryLabel(l10n, item.subcategory)} · ${shortDate(item.date)}'),
-                              ),
-                              if (item.receiptPhotoPath != null)
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: l10n.viewReceipt,
-                                  onPressed: () => showReceipt(
-                                      context, item.receiptPhotoPath!),
-                                  icon: const Icon(Icons.receipt_long,
-                                      size: 18),
-                                ),
-                            ],
+                      child: AppCard(
+                        margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.sm),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => AddTravelExpenseDialog(
+                            trip: trip,
+                            initial: item,
                           ),
-                          trailing: TransactionAmount(
-                            amountMinor: item.amountMinor,
-                            currency: item.currency,
-                            convertedMinor: item.convertedAmountMinor,
-                          ),
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => AddTravelExpenseDialog(
-                              trip: trip,
-                              initial: item,
+                        ),
+                        child: Row(
+                          children: [
+                            CategoryIcon(
+                              icon: subcategoryIcon(item.subcategory),
+                              color: subcategoryColor(item.subcategory),
                             ),
-                          ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(item.title,
+                                      style: context.text.titleSmall,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${subcategoryLabel(l10n, item.subcategory)} · ${shortDate(item.date)}',
+                                    style: context.text.bodySmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (item.receiptPhotoPath != null)
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: l10n.viewReceipt,
+                                onPressed: () => showReceipt(
+                                    context, item.receiptPhotoPath!),
+                                icon: Icon(Icons.receipt_long_rounded,
+                                    size: 18, color: context.colors.primary),
+                              ),
+                            TransactionAmount(
+                              amountMinor: item.amountMinor,
+                              currency: item.currency,
+                              convertedMinor: item.convertedAmountMinor,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -401,6 +490,7 @@ class TripDetailsScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-trip-details',
         tooltip: l10n.addTravelExpense,
         onPressed: () => showDialog<void>(
           context: context,

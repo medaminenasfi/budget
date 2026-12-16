@@ -15,6 +15,7 @@ import '../../../data/models/default_categories.dart';
 import '../../../data/repositories/backup_repository.dart';
 import '../../../data/repositories/report_repository.dart';
 import '../../../logic/budget_providers.dart';
+import '../../widgets/ui_kit.dart';
 import '../auth/auth_screens.dart';
 import 'exchange_rates_screen.dart';
 import 'recurring_rules_screen.dart';
@@ -142,7 +143,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     'special',
                     'travel',
                     'savings',
-                    'debt'
                   ])
                     DropdownMenuItem(
                         value: type, child: Text(categoryLabel(l10n, type))),
@@ -263,6 +263,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(googleAuthRepositoryProvider).signOut();
     await ref.read(localAuthRepositoryProvider).logout();
     ref.read(currentUserProvider.notifier).state = null;
+    ref.read(appTabProvider.notifier).state = AppTab.home;
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -421,19 +422,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final threshold = ref.watch(alertThresholdProvider);
     ref.watch(exchangeRatesProvider); // keeps hasRateFor() current
 
-    Widget card(Widget child) => Card(
-          elevation: 0,
-          color: surfaceCardColor(context),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: child,
-        );
-    const divider = Divider(height: 1, indent: 16, endIndent: 16);
+    Widget card(Widget child) => AppCard(padding: EdgeInsets.zero, child: child);
+    const divider = Divider(indent: 56, endIndent: AppSpacing.md);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settings)),
+      appBar: AppBar(
+        title: Text(l10n.settings),
+        // Shown as a tab, so no back arrow.
+        automaticallyImplyLeading: false,
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page, 0, AppSpacing.page, AppSpacing.xxl),
         children: [
           _sectionHeader(context, l10n.profile, Icons.person_outline),
           card(Padding(
@@ -503,7 +503,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: hasRateFor(currency)
                             ? subtleTextColor(context)
-                            : Colors.orange.shade800,
+                            : context.palette.warning,
                       ),
                     ),
                   ],
@@ -583,8 +583,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             .setThreshold(value.round()),
                       ),
                     ),
-                    Text('$threshold%',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('$threshold%', style: context.text.titleSmall),
                   ],
                 ),
               ),
@@ -684,9 +683,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               divider,
               ListTile(
-                leading: const Icon(Icons.logout, color: Colors.redAccent),
+                leading: Icon(Icons.logout_rounded, color: context.palette.error),
                 title: Text(l10n.signOut,
-                    style: const TextStyle(color: Colors.redAccent)),
+                    style: TextStyle(color: context.palette.error)),
                 onTap: _logout,
               ),
             ],
@@ -735,7 +734,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: Text(l10n.dataStorage),
                 subtitle: Text(l10n.dataStorageSubtitle),
                 trailing: Icon(Icons.check_circle_outline,
-                    color: Colors.green.shade600),
+                    color: context.palette.success),
               ),
             ],
           )),
@@ -764,9 +763,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(user.name,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 16)),
+                  Text(user.name, style: context.text.titleMedium),
                   const SizedBox(height: 2),
                   Text(user.email,
                       style: TextStyle(color: subtleTextColor(context))),
@@ -877,20 +874,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _sectionHeader(BuildContext context, String label, IconData icon) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(4, AppSpacing.xl, 4, AppSpacing.xs),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: subtleTextColor(context)),
-          const SizedBox(width: 6),
+          Icon(icon, size: 16, color: context.colors.primary),
+          const SizedBox(width: 8),
           Text(
             label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+            style: context.text.labelSmall?.copyWith(
+              color: context.colors.primary,
               // Spacing would break Arabic letter joining.
               letterSpacing:
-                  Directionality.of(context) == TextDirection.rtl ? 0 : 1.2,
-              color: subtleTextColor(context),
+                  Directionality.of(context) == TextDirection.rtl ? 0 : 1.1,
             ),
           ),
         ],

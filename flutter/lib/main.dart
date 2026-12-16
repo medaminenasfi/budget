@@ -3,10 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/l10n.dart';
+import 'core/theme/app_theme.dart';
 import 'logic/budget_providers.dart';
 import 'presentation/screens/auth/auth_screens.dart';
 import 'presentation/screens/auth/lock_screen.dart';
-import 'presentation/screens/home/home_screen.dart';
+import 'presentation/shell/main_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,54 +50,17 @@ class _SmartBudgetAppState extends ConsumerState<SmartBudgetApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: themeMode,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
       builder: (context, child) =>
           AppLockGate(navigatorKey: _navigatorKey, child: child!),
       initialRoute: '/',
       routes: {
         '/': (context) => const _AppStartup(),
-        '/home': (context) => const _AuthGuard(child: HomeScreen()),
+        '/home': (context) => const _AuthGuard(child: MainShell()),
       },
     );
   }
-}
-
-/// Light and dark themes from the same seed (Phase 6 — dark mode).
-ThemeData buildTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF2F6690),
-    brightness: brightness,
-  );
-  final accent = dark ? const Color(0xFF7FB2DC) : const Color(0xFF2F6690);
-  return ThemeData(
-    colorScheme: scheme,
-    useMaterial3: true,
-    scaffoldBackgroundColor:
-        dark ? const Color(0xFF171B22) : const Color(0xFFF7F5F0),
-    cardTheme: CardThemeData(
-      color: dark ? const Color(0xFF232935) : Colors.white,
-    ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) return accent;
-        return dark ? Colors.grey.shade600 : Colors.white;
-      }),
-      trackColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) {
-          return accent.withAlpha(115);
-        }
-        return dark ? Colors.white24 : Colors.black26;
-      }),
-      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      filled: true,
-      fillColor: dark ? const Color(0xFF232935) : Colors.white,
-    ),
-  );
 }
 
 /// First-launch routing: restores the session, locks the app when a PIN or
@@ -122,7 +86,7 @@ class _AppStartupState extends ConsumerState<_AppStartup> {
         ref.read(appLockedProvider.notifier).state = true;
       }
       ref.read(currentUserProvider.notifier).state = profile;
-      return const HomeScreen();
+      return const MainShell();
     }
 
     if (await settingsRepo.isOnboardingDone()) return const LoginScreen();

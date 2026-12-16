@@ -8,6 +8,7 @@ import '../../core/receipt_storage_web.dart'
 import '../../data/models/default_categories.dart';
 import '../../data/repositories/budget_repository.dart';
 import '../../logic/budget_providers.dart';
+import 'ui_kit.dart';
 
 /// Currency picker used on every add form (spec §5).
 class CurrencyDropdown extends StatelessWidget {
@@ -59,7 +60,7 @@ class ConvertedPreview extends ConsumerWidget {
     final display = ref.watch(appCurrencyProvider);
     final minor = parseCurrencyMinor(amountText, currency) ?? 0;
     final tnd = convertToTndMinor(minor, currency, rate);
-    final style = TextStyle(color: subtleTextColor(context), fontSize: 13);
+    final style = context.text.bodySmall!;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Column(
@@ -71,7 +72,7 @@ class ConvertedPreview extends ConsumerWidget {
           if (!hasRateFor(currency))
             Text(
               l10n.noRateWarning(currency),
-              style: style.copyWith(color: Colors.orange.shade800),
+              style: style.copyWith(color: context.palette.warning),
             ),
         ],
       ),
@@ -157,9 +158,9 @@ Future<void> showReceipt(BuildContext context, String path) {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Text(dialogContext.l10n.receipt,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+                style: dialogContext.text.titleMedium),
           ),
           Flexible(
             child: image == null
@@ -198,38 +199,69 @@ class DateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: () async {
-        final selected = await showDatePicker(
-          context: context,
-          firstDate: firstDate ?? DateTime(2020),
-          lastDate: lastDate ?? DateTime(2100),
-          initialDate: date,
-        );
-        if (selected != null) onChanged(selected);
-      },
-      icon: const Icon(Icons.event, size: 18),
-      label: Text('$label: ${shortDate(date)}'),
+    final palette = context.palette;
+    return Material(
+      color: palette.surfaceAlt,
+      borderRadius: AppRadius.medium,
+      child: InkWell(
+        borderRadius: AppRadius.medium,
+        onTap: () async {
+          final selected = await showDatePicker(
+            context: context,
+            firstDate: firstDate ?? DateTime(2020),
+            lastDate: lastDate ?? DateTime(2100),
+            initialDate: date,
+          );
+          if (selected != null) onChanged(selected);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.event_outlined, size: 20, color: palette.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: context.text.labelMedium),
+                    const SizedBox(height: 2),
+                    Text(shortDate(date), style: context.text.bodyLarge),
+                  ],
+                ),
+              ),
+              Icon(Icons.expand_more_rounded, color: palette.textSecondary),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 /// Swipe-to-delete background that follows the reading direction.
 Widget deleteBackground() {
-  return Container(
-    color: Colors.red.shade100,
-    alignment: AlignmentDirectional.centerEnd,
-    padding: const EdgeInsetsDirectional.only(end: 20),
-    child: const Icon(Icons.delete_outline, color: Colors.black87),
+  return Builder(
+    builder: (context) => Container(
+      decoration: BoxDecoration(
+        color: context.palette.error.withAlpha(36),
+        borderRadius: AppRadius.large,
+      ),
+      alignment: AlignmentDirectional.centerEnd,
+      padding: const EdgeInsetsDirectional.only(end: 24),
+      child: Icon(Icons.delete_outline_rounded, color: context.palette.error),
+    ),
   );
 }
 
-/// Budget / spent / remaining card shared by the category screens.
+/// Budget / spent / remaining summary shared by the category screens:
+/// the spent amount leads, with an animated progress bar against budget.
 class SummaryMetricsCard extends ConsumerWidget {
   const SummaryMetricsCard({
     required this.summary,
     this.budgetLabel,
     this.spentLabel,
+    this.isGoal = false,
     super.key,
   });
 
@@ -237,51 +269,82 @@ class SummaryMetricsCard extends ConsumerWidget {
   final String? budgetLabel;
   final String? spentLabel;
 
+  /// Goals (savings, purchases) treat going past the target as success.
+  final bool isGoal;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final currency = ref.watch(appCurrencyProvider);
-    String value(int? amount) =>
-        amount == null ? l10n.notSet : formatAmount(amount, currency);
-    return Card(
-      elevation: 0,
-      color: surfaceCardColor(context),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            _metric(context, budgetLabel ?? l10n.budget,
-                value(summary.budgetMinor)),
-            _metric(context, spentLabel ?? l10n.spent,
-                value(summary.spentMinor)),
-            _metric(
-              context,
-              l10n.remaining,
-              summary.budgetMinor == null
-                  ? l10n.notSet
-                  : formatAmount(summary.remainingMinor, currency),
-              color: summary.budgetMinor != null && summary.remainingMinor < 0
-                  ? Colors.red.shade700
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+    final palette = context.palette;
+    final budget = summary.budgetMinor;
+    final hasBudget = budget != null && budget > 0;
+    final ratio = hasBudget ? summary.spentMinor / budget : 0.0;
+    final over = hasBudget && summary.remainingMinor < 0 && !isGoal;
+    final accent = AppColors.forCategory(summary.category.type);
+    final barColor = over
+        ? palette.error
+        : isGoal && ratio >= 1
+            ? palette.success
+            : accent;
 
-  Widget _metric(BuildContext context, String label, String value,
-      {Color? color}) {
-    return Expanded(
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: subtleTextColor(context))),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: TextStyle(
-                fontWeight: FontWeight.w700, fontSize: 15, color: color),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(spentLabel ?? l10n.spent,
+                        style: context.text.labelMedium),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        formatAmount(summary.spentMinor, currency),
+                        style: context.text.headlineMedium?.copyWith(
+                            fontFeatures: AppTypography.tabular),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasBudget)
+                StatusPill(
+                  label: '${(ratio * 100).round()}%',
+                  color: barColor,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AnimatedProgressBar(value: ratio, color: barColor),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: MetricColumn(
+                  label: budgetLabel ?? l10n.budget,
+                  value: hasBudget ? formatAmount(budget, currency) : l10n.notSet,
+                ),
+              ),
+              Container(width: 1, height: 32, color: palette.border),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: MetricColumn(
+                  label: l10n.remaining,
+                  value: budget == null
+                      ? l10n.notSet
+                      : formatAmount(summary.remainingMinor, currency),
+                  valueColor: over ? palette.error : null,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -298,10 +361,9 @@ class LoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(context.l10n.couldNotLoad('$error'),
-            textAlign: TextAlign.center),
+      child: EmptyState(
+        icon: Icons.error_outline_rounded,
+        message: context.l10n.couldNotLoad('$error'),
       ),
     );
   }
@@ -309,18 +371,22 @@ class LoadError extends StatelessWidget {
 
 /// Empty-list message.
 class EmptyMessage extends StatelessWidget {
-  const EmptyMessage(this.message, {super.key});
+  const EmptyMessage(this.message,
+      {this.icon = Icons.inbox_outlined, this.actionLabel, this.onAction, super.key});
 
   final String message;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 40),
-      child: Center(
-        child: Text(message,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: subtleTextColor(context))),
+    return Center(
+      child: EmptyState(
+        message: message,
+        icon: icon,
+        actionLabel: actionLabel,
+        onAction: onAction,
       ),
     );
   }
@@ -352,12 +418,14 @@ class TransactionAmount extends ConsumerWidget {
           currency == display
               ? formatMinor(amountMinor, currency)
               : formatAmount(convertedMinor, display),
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: context.text.titleSmall
+              ?.copyWith(fontFeatures: AppTypography.tabular),
         ),
         if (currency != display)
           Text(
             formatMinor(amountMinor, currency),
-            style: TextStyle(color: subtleTextColor(context), fontSize: 11),
+            style: context.text.labelSmall
+                ?.copyWith(fontFeatures: AppTypography.tabular),
           ),
       ],
     );

@@ -6,6 +6,7 @@ import '../../data/local/database.dart';
 import '../../data/repositories/budget_repository.dart';
 import '../../logic/budget_providers.dart';
 import 'common_widgets.dart';
+import 'ui_kit.dart';
 
 /// Card for a savings goal or a special purchase: progress, add money,
 /// history, and (for purchases) the purchased toggle.
@@ -40,99 +41,120 @@ class FundingItemCard extends ConsumerWidget {
     final done = item.isPurchased || remaining <= 0;
     final display = ref.watch(appCurrencyProvider);
     final foreign = item.currency != display;
-    return Card(
-      elevation: 0,
-      color: surfaceCardColor(context),
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 6, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (onPurchasedChanged != null)
-                  Checkbox(
+    final isPurchase = onPurchasedChanged != null;
+    final palette = context.palette;
+    final accent = isPurchase ? AppColors.special : AppColors.savings;
+    final doneColor = palette.success;
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      onTap: onEdit,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.md, AppSpacing.xs, AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CategoryIcon(
+                icon: done
+                    ? Icons.check_rounded
+                    : isPurchase
+                        ? Icons.shopping_bag_outlined
+                        : Icons.savings_outlined,
+                color: done ? doneColor : accent,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: context.text.titleSmall?.copyWith(
+                        decoration: item.isPurchased && isPurchase
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      foreign
+                          ? '${formatMinor(item.amountMinor, item.currency)} ≈ '
+                              '${formatAmount(item.convertedAmountMinor, display)}'
+                          : formatMinor(item.amountMinor, item.currency),
+                      style: context.text.bodySmall
+                          ?.copyWith(fontFeatures: AppTypography.tabular),
+                    ),
+                  ],
+                ),
+              ),
+              if (item.receiptPhotoPath != null)
+                IconButton(
+                  tooltip: l10n.viewReceipt,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showReceipt(context, item.receiptPhotoPath!),
+                  icon: Icon(Icons.receipt_long_outlined,
+                      size: 20, color: palette.textSecondary),
+                ),
+              IconButton(
+                tooltip: l10n.history,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => showContributionHistory(context, item),
+                icon: Icon(Icons.history_rounded,
+                    size: 20, color: palette.textSecondary),
+              ),
+              if (isPurchase)
+                Tooltip(
+                  message: l10n.purchased,
+                  child: Checkbox(
                     value: item.isPurchased,
                     onChanged: (value) => onPurchasedChanged!(value ?? false),
                   ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          decoration:
-                              item.isPurchased && onPurchasedChanged != null
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                        ),
-                      ),
-                      Text(
-                        foreign
-                            ? '${formatMinor(item.amountMinor, item.currency)} ≈ '
-                                '${formatAmount(item.convertedAmountMinor, display)}'
-                            : formatMinor(item.amountMinor, item.currency),
-                        style: TextStyle(
-                            color: subtleTextColor(context), fontSize: 12),
-                      ),
-                    ],
-                  ),
                 ),
-                if (item.receiptPhotoPath != null)
-                  IconButton(
-                    tooltip: l10n.viewReceipt,
-                    onPressed: () => showReceipt(context, item.receiptPhotoPath!),
-                    icon: const Icon(Icons.receipt_long, size: 20),
-                  ),
-                IconButton(
-                  tooltip: l10n.history,
-                  onPressed: () => showContributionHistory(context, item),
-                  icon: const Icon(Icons.history, size: 20),
-                ),
-                IconButton(
-                  tooltip: l10n.edit,
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                ),
-              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+            child: AnimatedProgressBar(
+              value: progress,
+              height: 6,
+              color: done ? doneColor : accent,
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: LinearProgressIndicator(value: progress),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.isPurchased && onPurchasedChanged != null
-                        ? l10n.purchased
-                        : done
-                            ? l10n.completedAmount(
-                                formatMinor(item.amountMinor, item.currency))
-                            : l10n.savedRemaining(
-                                formatMinor(saved, item.currency),
-                                formatMinor(remaining, item.currency),
-                              ),
-                    style: TextStyle(
-                      color:
-                          done ? Colors.green.shade700 : subtleTextColor(context),
-                    ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.isPurchased && isPurchase
+                      ? l10n.purchased
+                      : done
+                          ? l10n.completedAmount(
+                              formatMinor(item.amountMinor, item.currency))
+                          : l10n.savedRemaining(
+                              formatMinor(saved, item.currency),
+                              formatMinor(remaining, item.currency),
+                            ),
+                  style: context.text.bodySmall?.copyWith(
+                    color: done ? doneColor : null,
+                    fontWeight: done ? FontWeight.w700 : null,
                   ),
                 ),
-                if (!done)
-                  TextButton.icon(
-                    onPressed: onAddMoney,
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.addMoney),
-                  ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              if (!done)
+                TextButton.icon(
+                  onPressed: onAddMoney,
+                  style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(l10n.addMoney),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -228,13 +250,11 @@ Future<void> showContributionHistory(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page, 0, AppSpacing.page, AppSpacing.xs),
                 child: Text(
                   '${l10n.history} · ${item.title}',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                  style: context.text.titleLarge,
                 ),
               ),
               Expanded(
@@ -250,11 +270,19 @@ Future<void> showContributionHistory(
                           itemBuilder: (context, index) {
                             final entry = entries[index];
                             return ListTile(
-                              leading: Icon(entry.recurringRuleId != null
-                                  ? Icons.repeat
-                                  : Icons.add_circle_outline),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.page),
+                              leading: CategoryIcon(
+                                size: 40,
+                                color: context.palette.success,
+                                icon: entry.recurringRuleId != null
+                                    ? Icons.repeat_rounded
+                                    : Icons.add_rounded,
+                              ),
                               title: Text(
-                                  formatMinor(entry.amountMinor, item.currency)),
+                                  '+${formatMinor(entry.amountMinor, item.currency)}',
+                                  style: context.text.titleSmall?.copyWith(
+                                      fontFeatures: AppTypography.tabular)),
                               subtitle: Text(entry.recurringRuleId != null
                                   ? '${shortDate(entry.date)} · ${l10n.autoSaveTag}'
                                   : shortDate(entry.date)),

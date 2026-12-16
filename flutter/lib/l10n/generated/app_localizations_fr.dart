@@ -1054,4 +1054,111 @@ class AppLocalizationsFr extends AppLocalizations {
   String exportFailed(String error) {
     return 'Échec de l\'export : $error';
   }
+
+  @override
+  String get navHome => 'Accueil';
+
+  @override
+  String get navExpenses => 'Dépenses';
+
+  @override
+  String get navPurchases => 'Achats';
+
+  @override
+  String get monthOverview => 'Aperçu du mois';
+
+  @override
+  String get spentThisMonth => 'Dépensé ce mois-ci';
+
+  @override
+  String get quickActions => 'Actions rapides';
+
+  @override
+  String get yourBudgets => 'Vos budgets';
+
+  @override
+  String get transactions => 'Transactions';
+
+  @override
+  String get analytics => 'Analyses';
+
+  @override
+  String get byCategory => 'Par catégorie';
+
+  @override
+  String get byWeek => 'Par semaine';
+
+  @override
+  String get today => 'Aujourd\'hui';
+
+  @override
+  String get yesterday => 'Hier';
+
+  @override
+  String get seeAll => 'Tout voir';
+
+  @override
+  String get setBudget => 'Définir le budget';
+
+  @override
+  String get noBudgetHint =>
+      'Définissez un budget mensuel pour voir ce qu\'il vous reste.';
+
+  @override
+  String get expenseShort => 'Dépense';
+
+  @override
+  String get purchaseShort => 'Achat';
+
+  @override
+  String get tripShort => 'Voyage';
+
+  @override
+  String get goalShort => 'Objectif';
+
+  @override
+  String get savingsProgress => 'Progression de l\'épargne';
+
+  @override
+  String get tripsLabel => 'Voyages';
+
+  @override
+  String get inProgress => 'En cours';
+
+  @override
+  String get completed => 'Terminé';
+
+  @override
+  String get overBudget => 'Budget dépassé';
+
+  @override
+  String get onTrack => 'Dans le budget';
+
+  @override
+  String get noTripsHint =>
+      'Planifiez le budget d\'un voyage et suivez ses dépenses dans toutes les devises.';
+
+  @override
+  String ofBudget(String amount) {
+    return 'sur $amount';
+  }
+
+  @override
+  String overBudgetBy(String amount) {
+    return 'Dépassement de $amount';
+  }
+
+  @override
+  String leftToSpend(String amount) {
+    return 'Il reste $amount';
+  }
+
+  @override
+  String get navPlans => 'Projets';
+
+  @override
+  String get plansSubtitle => 'Achats, voyages et objectifs d\'épargne';
+
+  @override
+  String get navSettings => 'Réglages';
 }

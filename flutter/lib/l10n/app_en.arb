@@ -679,5 +679,59 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navHome": "Home",
+  "navExpenses": "Expenses",
+  "navPurchases": "Purchases",
+  "monthOverview": "Monthly overview",
+  "spentThisMonth": "Spent this month",
+  "quickActions": "Quick actions",
+  "yourBudgets": "Your budgets",
+  "transactions": "Transactions",
+  "analytics": "Analytics",
+  "byCategory": "By category",
+  "byWeek": "By week",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "seeAll": "See all",
+  "setBudget": "Set budget",
+  "noBudgetHint": "Set a monthly budget to see what's left to spend.",
+  "expenseShort": "Expense",
+  "purchaseShort": "Purchase",
+  "tripShort": "Trip",
+  "goalShort": "Goal",
+  "savingsProgress": "Savings progress",
+  "tripsLabel": "Trips",
+  "inProgress": "In progress",
+  "completed": "Completed",
+  "overBudget": "Over budget",
+  "onTrack": "On track",
+  "noTripsHint": "Plan a trip budget and track its expenses in any currency.",
+  "ofBudget": "of {amount}",
+  "@ofBudget": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "overBudgetBy": "Over budget by {amount}",
+  "@overBudgetBy": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "leftToSpend": "{amount} left to spend",
+  "@leftToSpend": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "navPlans": "Plans",
+  "plansSubtitle": "Purchases, trips and savings goals",
+  "navSettings": "Settings"
 }

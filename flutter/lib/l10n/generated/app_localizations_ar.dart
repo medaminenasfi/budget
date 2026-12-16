@@ -1049,4 +1049,109 @@ class AppLocalizationsAr extends AppLocalizations {
   String exportFailed(String error) {
     return 'فشل التصدير: $error';
   }
+
+  @override
+  String get navHome => 'الرئيسية';
+
+  @override
+  String get navExpenses => 'المصاريف';
+
+  @override
+  String get navPurchases => 'المشتريات';
+
+  @override
+  String get monthOverview => 'نظرة على الشهر';
+
+  @override
+  String get spentThisMonth => 'المصروف هذا الشهر';
+
+  @override
+  String get quickActions => 'إجراءات سريعة';
+
+  @override
+  String get yourBudgets => 'ميزانياتك';
+
+  @override
+  String get transactions => 'المعاملات';
+
+  @override
+  String get analytics => 'التحليلات';
+
+  @override
+  String get byCategory => 'حسب الفئة';
+
+  @override
+  String get byWeek => 'حسب الأسبوع';
+
+  @override
+  String get today => 'اليوم';
+
+  @override
+  String get yesterday => 'أمس';
+
+  @override
+  String get seeAll => 'عرض الكل';
+
+  @override
+  String get setBudget => 'تحديد الميزانية';
+
+  @override
+  String get noBudgetHint => 'حدد ميزانية شهرية لمعرفة المتبقي للإنفاق.';
+
+  @override
+  String get expenseShort => 'مصروف';
+
+  @override
+  String get purchaseShort => 'شراء';
+
+  @override
+  String get tripShort => 'رحلة';
+
+  @override
+  String get goalShort => 'هدف';
+
+  @override
+  String get savingsProgress => 'تقدم الادخار';
+
+  @override
+  String get tripsLabel => 'الرحلات';
+
+  @override
+  String get inProgress => 'قيد التنفيذ';
+
+  @override
+  String get completed => 'مكتمل';
+
+  @override
+  String get overBudget => 'تجاوز الميزانية';
+
+  @override
+  String get onTrack => 'ضمن الميزانية';
+
+  @override
+  String get noTripsHint => 'خطط لميزانية رحلة وتابع مصاريفها بأي عملة.';
+
+  @override
+  String ofBudget(String amount) {
+    return 'من $amount';
+  }
+
+  @override
+  String overBudgetBy(String amount) {
+    return 'تجاوز الميزانية بـ $amount';
+  }
+
+  @override
+  String leftToSpend(String amount) {
+    return 'المتبقي $amount';
+  }
+
+  @override
+  String get navPlans => 'الخطط';
+
+  @override
+  String get plansSubtitle => 'المشتريات والرحلات وأهداف الادخار';
+
+  @override
+  String get navSettings => 'الإعدادات';
 }

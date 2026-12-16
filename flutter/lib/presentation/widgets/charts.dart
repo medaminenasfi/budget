@@ -6,136 +6,205 @@ import '../../core/l10n.dart';
 import '../../data/local/database.dart';
 import '../../data/repositories/budget_repository.dart';
 import '../../logic/budget_providers.dart';
+import 'ui_kit.dart';
 
-const _palette = [
-  Color(0xFF2F6690),
-  Color(0xFFEF8354),
-  Color(0xFF5B8E7D),
-  Color(0xFFB38B59),
-  Color(0xFF7A6C93),
-  Color(0xFFCC6B49),
-  Color(0xFF3D6D9C),
-];
-
+/// Category accents used by the trend chart legend.
 const categoryColors = {
-  'monthly': Color(0xFFEF8354),
-  'special': Color(0xFF5B8E7D),
-  'travel': Color(0xFF3D6D9C),
-  'savings': Color(0xFFB38B59),
+  'monthly': AppColors.monthly,
+  'special': AppColors.special,
+  'travel': AppColors.travel,
+  'savings': AppColors.savings,
 };
 
+const _chartAnimation = Duration(milliseconds: 450);
+
 class _ChartCard extends StatelessWidget {
-  const _ChartCard({required this.title, required this.child});
+  const _ChartCard({required this.title, required this.child, this.trailing});
 
   final String title;
   final Widget child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: surfaceCardColor(context),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-            ),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Pie chart of spending by subcategory, in TND-converted amounts.
-class SpendingPieChart extends ConsumerWidget {
-  const SpendingPieChart({required this.items, super.key});
-
-  final List<BudgetTransaction> items;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final currency = ref.watch(appCurrencyProvider);
-    final totals = <String, int>{};
-    for (final item in items) {
-      final label = subcategoryLabel(l10n, item.subcategory?.trim());
-      totals[label] = (totals[label] ?? 0) + item.convertedAmountMinor;
-    }
-    final total = totals.values.fold<int>(0, (sum, value) => sum + value);
-    if (totals.isEmpty || total <= 0) return const SizedBox.shrink();
-    final entries = totals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    return _ChartCard(
-      title: l10n.spendingByCategory,
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 190,
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 2,
-                centerSpaceRadius: 34,
-                sections: [
-                  for (var index = 0; index < entries.length; index++)
-                    PieChartSectionData(
-                      color: _palette[index % _palette.length],
-                      value: entries[index].value.toDouble(),
-                      title:
-                          '${(entries[index].value * 100 / total).round()}%',
-                      radius: 64,
-                      titleStyle: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
+          // The trailing control drops under the title on narrow cards.
+          LayoutBuilder(builder: (context, constraints) {
+            final titleText = Text(title, style: context.text.titleSmall);
+            if (trailing == null) return titleText;
+            if (constraints.maxWidth < 320) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleText,
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(width: double.infinity, child: trailing),
                 ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 14,
-            runSpacing: 8,
-            children: [
-              for (var index = 0; index < entries.length; index++)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      color: _palette[index % _palette.length],
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                        '${entries[index].key} ${formatAmount(entries[index].value, currency)}'),
-                  ],
-                ),
-            ],
-          ),
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: titleText),
+                trailing!,
+              ],
+            );
+          }),
+          const SizedBox(height: AppSpacing.md),
+          child,
         ],
       ),
     );
   }
 }
 
-/// Bar chart of a month's spending per week (spec §6 — bar chart by week).
-class WeeklySpendingBarChart extends ConsumerWidget {
-  const WeeklySpendingBarChart({required this.items, super.key});
+/// Spending grouped by subcategory, largest first.
+List<MapEntry<String?, int>> _byCategory(List<BudgetTransaction> items) {
+  final totals = <String?, int>{};
+  for (final item in items) {
+    final key = item.subcategory?.trim();
+    final normalized = key == null || key.isEmpty ? null : key;
+    totals[normalized] = (totals[normalized] ?? 0) + item.convertedAmountMinor;
+  }
+  return totals.entries.where((e) => e.value > 0).toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+}
+
+Color _seriesColor(String? subcategory, int index) {
+  final named = subcategoryColor(subcategory);
+  return named == AppColors.primary && subcategory != 'Rent / Housing'
+      ? AppColors.chart[index % AppColors.chart.length]
+      : named;
+}
+
+/// Donut of spending by subcategory with a ranked legend.
+class SpendingPieChart extends ConsumerWidget {
+  const SpendingPieChart(
+      {required this.items, this.embedded = false, super.key});
 
   final List<BudgetTransaction> items;
+
+  /// When true, renders without its own card (inside another card).
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final currency = ref.watch(appCurrencyProvider);
+    final entries = _byCategory(items);
+    final total = entries.fold<int>(0, (sum, e) => sum + e.value);
+    if (entries.isEmpty || total <= 0) return const SizedBox.shrink();
+    final palette = context.palette;
+
+    final body = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 132,
+          height: 132,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              PieChart(
+                PieChartData(
+                  sectionsSpace: 2,
+                  centerSpaceRadius: 44,
+                  startDegreeOffset: -90,
+                  sections: [
+                    for (var i = 0; i < entries.length; i++)
+                      PieChartSectionData(
+                        color: _seriesColor(entries[i].key, i),
+                        value: entries[i].value.toDouble(),
+                        title: '',
+                        radius: 20,
+                      ),
+                  ],
+                ),
+                duration: _chartAnimation,
+              ),
+              SizedBox(
+                width: 80,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(formatAmount(total, currency).split(' ').first,
+                          style: context.text.titleSmall
+                              ?.copyWith(fontFeatures: AppTypography.tabular)),
+                      Text(currency, style: context.text.labelSmall),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            children: [
+              for (var i = 0; i < entries.length && i < 6; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _seriesColor(entries[i].key, i),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          subcategoryLabel(l10n, entries[i].key),
+                          style: context.text.bodySmall
+                              ?.copyWith(color: palette.textPrimary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${(entries[i].value * 100 / total).round()}%',
+                        style: context.text.labelMedium?.copyWith(
+                            color: palette.textPrimary,
+                            fontFeatures: AppTypography.tabular),
+                      ),
+                    ],
+                  ),
+                ),
+              if (entries.length > 6)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('+${entries.length - 6}',
+                      style: context.text.labelSmall),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (embedded) return body;
+    return _ChartCard(title: l10n.spendingByCategory, child: body);
+  }
+}
+
+/// Bar chart of a month's spending per week (spec §6 — bar chart by week).
+class WeeklySpendingBarChart extends ConsumerWidget {
+  const WeeklySpendingBarChart(
+      {required this.items, this.embedded = false, super.key});
+
+  final List<BudgetTransaction> items;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,62 +217,125 @@ class WeeklySpendingBarChart extends ConsumerWidget {
     }
     final maximum = weeks.fold<int>(0, (max, v) => v > max ? v : max);
     if (maximum <= 0) return const SizedBox.shrink();
-    final barColor = Theme.of(context).colorScheme.primary;
+    final primary = context.colors.primary;
+    final palette = context.palette;
 
-    return _ChartCard(
-      title: l10n.spendingByWeek,
-      child: SizedBox(
-        height: 180,
-        child: BarChart(
-          BarChartData(
-            maxY: maximum * 1.2,
-            barGroups: [
-              for (var index = 0; index < weeks.length; index++)
-                BarChartGroupData(
-                  x: index,
-                  barRods: [
-                    BarChartRodData(
-                      toY: weeks[index].toDouble(),
-                      color: barColor,
-                      width: 22,
-                      borderRadius: BorderRadius.circular(4),
+    final chart = SizedBox(
+      height: 160,
+      child: BarChart(
+        BarChartData(
+          maxY: maximum * 1.15,
+          alignment: BarChartAlignment.spaceAround,
+          barGroups: [
+            for (var index = 0; index < weeks.length; index++)
+              BarChartGroupData(
+                x: index,
+                barRods: [
+                  BarChartRodData(
+                    toY: weeks[index].toDouble(),
+                    color: weeks[index] == maximum
+                        ? primary
+                        : primary.withAlpha(110),
+                    width: 26,
+                    borderRadius: BorderRadius.circular(8),
+                    backDrawRodData: BackgroundBarChartRodData(
+                      show: true,
+                      toY: maximum * 1.15,
+                      color: palette.surfaceAlt,
                     ),
-                  ],
-                ),
-            ],
-            barTouchData: BarTouchData(
-              touchTooltipData: BarTouchTooltipData(
-                getTooltipItem: (group, _, rod, __) => BarTooltipItem(
-                  formatAmount(rod.toY.round(), currency),
-                  const TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ),
-            ),
-            titlesData: FlTitlesData(
-              leftTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  getTitlesWidget: (value, meta) => Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(l10n.weekShort(value.toInt() + 1),
-                        style: const TextStyle(fontSize: 11)),
                   ),
+                ],
+              ),
+          ],
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => context.colors.inverseSurface,
+              tooltipRoundedRadius: AppRadius.sm,
+              getTooltipItem: (group, _, rod, __) => BarTooltipItem(
+                formatAmount(rod.toY.round(), currency),
+                TextStyle(
+                  color: context.colors.onInverseSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: AppTypography.fontFamily,
                 ),
               ),
             ),
-            borderData: FlBorderData(show: false),
-            gridData: const FlGridData(show: false),
           ),
+          titlesData: FlTitlesData(
+            leftTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 26,
+                getTitlesWidget: (value, meta) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(l10n.weekShort(value.toInt() + 1),
+                      style: context.text.labelSmall),
+                ),
+              ),
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          gridData: const FlGridData(show: false),
         ),
+        duration: _chartAnimation,
+      ),
+    );
+
+    if (embedded) return chart;
+    return _ChartCard(title: l10n.spendingByWeek, child: chart);
+  }
+}
+
+/// Category / week analytics in one compact card with a toggle.
+class SpendingAnalyticsCard extends StatefulWidget {
+  const SpendingAnalyticsCard({required this.items, super.key});
+
+  final List<BudgetTransaction> items;
+
+  @override
+  State<SpendingAnalyticsCard> createState() => _SpendingAnalyticsCardState();
+}
+
+class _SpendingAnalyticsCardState extends State<SpendingAnalyticsCard> {
+  bool _byWeek = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    return _ChartCard(
+      title: l10n.analytics,
+      trailing: SegmentedButton<bool>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        segments: [
+          ButtonSegment(value: false, label: Text(l10n.byCategory)),
+          ButtonSegment(value: true, label: Text(l10n.byWeek)),
+        ],
+        selected: {_byWeek},
+        onSelectionChanged: (s) => setState(() => _byWeek = s.first),
+      ),
+      child: AnimatedSwitcher(
+        duration: AppMotion.medium,
+        child: _byWeek
+            ? WeeklySpendingBarChart(
+                key: const ValueKey('week'),
+                items: widget.items,
+                embedded: true)
+            : SpendingPieChart(
+                key: const ValueKey('cat'),
+                items: widget.items,
+                embedded: true),
       ),
     );
   }
@@ -219,45 +351,57 @@ class SixMonthTrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (points.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
+    final palette = context.palette;
     final maximum = points
         .expand((point) => point.totals.values)
         .fold<int>(0, (max, value) => value > max ? value : max);
+    final maxY = maximum == 0 ? 1.0 : maximum.toDouble() * 1.2;
     return _ChartCard(
       title: l10n.sixMonthTrend,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: 220,
+            height: 180,
             child: LineChart(
               LineChartData(
                 minY: 0,
-                maxY: maximum == 0 ? 1 : maximum.toDouble() * 1.2,
-                gridData: const FlGridData(show: false),
+                maxY: maxY,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: palette.border,
+                    strokeWidth: 1,
+                    dashArray: const [4, 4],
+                  ),
+                ),
                 borderData: FlBorderData(show: false),
                 lineTouchData: const LineTouchData(enabled: false),
                 titlesData: FlTitlesData(
                   leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
+                      sideTitles: SideTitles(showTitles: false)),
                   rightTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
+                      sideTitles: SideTitles(showTitles: false)),
                   topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
+                      sideTitles: SideTitles(showTitles: false)),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       interval: 1,
+                      reservedSize: 26,
                       getTitlesWidget: (value, meta) {
                         final index = value.round();
                         if (index < 0 || index >= points.length) {
                           return const SizedBox.shrink();
                         }
-                        return Text(
-                          shortMonthLabel(context, points[index].month.month),
-                          style: const TextStyle(fontSize: 10),
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            shortMonthLabel(context, points[index].month.month),
+                            style: context.text.labelSmall,
+                          ),
                         );
                       },
                     ),
@@ -269,8 +413,20 @@ class SixMonthTrendChart extends StatelessWidget {
                       isCurved: true,
                       preventCurveOverShooting: true,
                       color: categoryColors[type],
-                      barWidth: 3,
+                      barWidth: type == 'monthly' ? 3 : 2,
+                      isStrokeCapRound: true,
                       dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: type == 'monthly',
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            categoryColors[type]!.withAlpha(50),
+                            categoryColors[type]!.withAlpha(0),
+                          ],
+                        ),
+                      ),
                       spots: [
                         for (var index = 0; index < points.length; index++)
                           FlSpot(
@@ -281,20 +437,28 @@ class SixMonthTrendChart extends StatelessWidget {
                     ),
                 ],
               ),
+              duration: _chartAnimation,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
-            spacing: 12,
-            runSpacing: 4,
+            spacing: 14,
+            runSpacing: 6,
             children: [
               for (final entry in categoryColors.entries)
-                Text(
-                  categoryLabel(l10n, entry.key),
-                  style: TextStyle(
-                    color: entry.value,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                          color: entry.value, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(categoryLabel(l10n, entry.key),
+                        style: context.text.labelMedium),
+                  ],
                 ),
             ],
           ),

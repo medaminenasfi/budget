@@ -6,6 +6,7 @@ import '../../../data/local/database.dart';
 import '../../../data/models/default_categories.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 /// Recurring expenses and auto-save rules (spec §7 / Phase 5).
 class RecurringRulesScreen extends ConsumerWidget {
@@ -42,13 +43,15 @@ class RecurringRulesScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
         data: (items) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          padding: AppSpacing.pagePadding,
           children: [
-            Text(l10n.recurringIntro,
-                style: TextStyle(color: subtleTextColor(context))),
-            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(l10n.recurringIntro, style: context.text.bodySmall),
+            ),
+            const SizedBox(height: AppSpacing.md),
             if (items.isEmpty)
-              EmptyMessage(l10n.noRecurringRules)
+              EmptyMessage(l10n.noRecurringRules, icon: Icons.event_repeat_outlined)
             else
               ...items.map(
                 (rule) {
@@ -57,14 +60,21 @@ class RecurringRulesScreen extends ConsumerWidget {
                       ? l10n.autoSaveInto(
                           goalNames[rule.savingsGoalId] ?? '—')
                       : subcategoryLabel(l10n, rule.subcategory);
-                  return Card(
-                    elevation: 0,
-                    color: surfaceCardColor(context),
+                  return AppCard(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
-                      leading: CircleAvatar(
-                        child: Icon(isAutoSave ? Icons.savings : Icons.repeat),
+                      leading: CategoryIcon(
+                        color: isAutoSave ? AppColors.savings : AppColors.primary,
+                        icon: isAutoSave
+                            ? Icons.savings_outlined
+                            : Icons.repeat_rounded,
                       ),
-                      title: Text(rule.title),
+                      title: Text(rule.title,
+                          style: context.text.titleSmall?.copyWith(
+                              color: rule.active
+                                  ? null
+                                  : context.palette.textMuted)),
                       subtitle: Text(
                         '${formatMinor(rule.amountMinor, rule.currency)} · '
                         '${frequencyLabel(l10n, rule.frequency)} · $target\n'
@@ -103,6 +113,7 @@ class RecurringRulesScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-recurring',
         tooltip: l10n.addRecurring,
         onPressed: () => showDialog<void>(
           context: context,
@@ -238,7 +249,7 @@ class _AddRecurringRuleDialogState
               )
             else if (openGoals.isEmpty)
               Text(l10n.noGoalsForAutoSave,
-                  style: TextStyle(color: Colors.orange.shade800))
+                  style: TextStyle(color: context.palette.warning))
             else
               DropdownButtonFormField<int>(
                 initialValue: goal?.id,

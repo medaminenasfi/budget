@@ -91,7 +91,7 @@ void main() {
   });
 
   group('reports', () {
-    test('CSV for monthly expenses quotes titles and skips debts', () async {
+    test('CSV for monthly expenses quotes titles', () async {
       await seed();
       final file = await ReportRepository(db).build(
           const ReportScope(categoryType: 'monthly'), ReportFormat.csv,
@@ -104,13 +104,17 @@ void main() {
       expect(text, isNot(contains('Sami')));
     });
 
-    test('full report includes debts; period filter excludes other months',
+    test('period filter excludes other months; debts never appear',
         () async {
       await seed();
       final reports = ReportRepository(db);
-      expect(await reports.debtRows(const ReportScope()), hasLength(1));
+      final june = ReportScope(from: DateTime(2026, 6), to: DateTime(2026, 7));
+      expect(await reports.transactionRows(june), hasLength(1));
       final july = ReportScope(from: DateTime(2026, 7), to: DateTime(2026, 8));
       expect(await reports.transactionRows(july), isEmpty);
+      final file =
+          await reports.build(const ReportScope(), ReportFormat.csv);
+      expect(utf8.decode(file.bytes.sublist(3)), isNot(contains('Sami')));
     });
 
     test('PDF is generated', () async {

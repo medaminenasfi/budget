@@ -6,6 +6,7 @@ import '../../../data/local/database.dart';
 import '../../../data/models/default_categories.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 /// Manual exchange-rate editor (spec §5 / Phase 4 — Settings currency editor).
 class ExchangeRatesScreen extends ConsumerWidget {
@@ -23,22 +24,32 @@ class ExchangeRatesScreen extends ConsumerWidget {
         data: (list) {
           final byCurrency = {for (final rate in list) rate.targetCurrency: rate};
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page, AppSpacing.xs, AppSpacing.page, AppSpacing.xxl),
             children: [
-              Text(l10n.ratesNote,
-                  style: TextStyle(color: subtleTextColor(context))),
-              const SizedBox(height: 12),
-              Card(
-                elevation: 0,
-                color: surfaceCardColor(context),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(l10n.ratesNote, style: context.text.bodySmall),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
                   children: [
                     for (final currency
                         in kSupportedCurrencies.where((c) => c != 'TND'))
                       ListTile(
-                        leading: CircleAvatar(
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: context.palette.primarySoft,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                           child: Text(currencySymbol(currency),
-                              style: const TextStyle(fontSize: 13)),
+                              style: context.text.titleSmall?.copyWith(
+                                  color: context.colors.primary)),
                         ),
                         title: Text(byCurrency[currency] == null
                             ? currency
@@ -53,7 +64,7 @@ class ExchangeRatesScreen extends ConsumerWidget {
                                   shortDate(byCurrency[currency]!.updatedAt)),
                           style: TextStyle(
                             color: byCurrency[currency] == null
-                                ? Colors.orange.shade800
+                                ? context.palette.warning
                                 : null,
                           ),
                         ),

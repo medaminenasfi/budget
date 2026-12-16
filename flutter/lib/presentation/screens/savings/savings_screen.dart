@@ -6,10 +6,14 @@ import '../../../data/local/database.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/goal_widgets.dart';
+import '../../widgets/ui_kit.dart';
 import '../settings/recurring_rules_screen.dart';
 
 class SavingsScreen extends ConsumerWidget {
-  const SavingsScreen({super.key});
+  const SavingsScreen({this.embedded = false, super.key});
+
+  /// Inside the Plans tab the screen shows no app bar of its own.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,7 +21,7 @@ class SavingsScreen extends ConsumerWidget {
     final summary = ref.watch(savingsSummaryProvider);
     final records = ref.watch(savingsRecordsProvider);
     return Scaffold(
-      appBar: AppBar(
+      appBar: embedded ? null : AppBar(
         title: Text(l10n.savings),
         actions: [
           IconButton(
@@ -29,6 +33,7 @@ class SavingsScreen extends ConsumerWidget {
             ),
             icon: const Icon(Icons.event_repeat),
           ),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: summary.when(
@@ -44,28 +49,37 @@ class SavingsScreen extends ConsumerWidget {
                     query.isEmpty || item.title.toLowerCase().contains(query))
                 .toList();
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              padding: AppSpacing.pagePadding,
               children: [
                 SummaryMetricsCard(
                   summary: savingSummary,
                   budgetLabel: l10n.goals,
                   spentLabel: l10n.saved,
+                  isGoal: true,
                 ),
-                const SizedBox(height: 12),
-                Text(l10n.savingsIntro,
-                    style: TextStyle(color: subtleTextColor(context))),
-                const SizedBox(height: 18),
-                TextField(
-                  decoration: InputDecoration(
-                    labelText: l10n.searchSavings,
-                    prefixIcon: const Icon(Icons.search),
-                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(l10n.savingsIntro, style: context.text.bodySmall),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppSearchField(
+                  hint: l10n.searchSavings,
+                  initialValue: ref.read(savingsSearchProvider),
                   onChanged: (value) =>
                       ref.read(savingsSearchProvider.notifier).state = value,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.md),
                 if (visible.isEmpty)
-                  EmptyMessage(l10n.noSavingsGoals)
+                  EmptyMessage(
+                    l10n.noSavingsGoals,
+                    icon: Icons.savings_outlined,
+                    actionLabel: query.isEmpty ? l10n.addGoal : null,
+                    onAction: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const AddSavingDialog(),
+                    ),
+                  )
                 else
                   ...visible.map(
                     (item) => Dismissible(
@@ -109,12 +123,13 @@ class SavingsScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-savings',
         tooltip: l10n.addSavingsGoal,
         onPressed: () => showDialog<void>(
           context: context,
           builder: (_) => const AddSavingDialog(),
         ),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: Text(l10n.addGoal),
       ),
     );

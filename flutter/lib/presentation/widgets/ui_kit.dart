@@ -1,0 +1,482 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+
+export '../../core/theme/app_theme.dart';
+
+/// Surface card used across the app: one radius, one border, one padding.
+class AppCard extends StatelessWidget {
+  const AppCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.onTap,
+    this.onLongPress,
+    this.color,
+    this.borderColor,
+    this.margin,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Color? color;
+  final Color? borderColor;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: margin ?? EdgeInsets.zero,
+      child: Material(
+        color: color ?? palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.large,
+          side: BorderSide(color: borderColor ?? palette.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Section title with an optional trailing action ("See all").
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(
+    this.title, {
+    this.actionLabel,
+    this.onAction,
+    this.trailing,
+    this.padding = const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.sm),
+    super.key,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: context.text.titleMedium),
+          ),
+          if (trailing != null) trailing!,
+          if (actionLabel != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: Text(actionLabel!),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tinted rounded-square icon container.
+class CategoryIcon extends StatelessWidget {
+  const CategoryIcon({
+    required this.icon,
+    required this.color,
+    this.size = 44,
+    super.key,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withAlpha(dark ? 45 : 28),
+        borderRadius: BorderRadius.circular(size * 0.32),
+      ),
+      child: Icon(icon, color: color, size: size * 0.5),
+    );
+  }
+}
+
+/// Progress bar that animates to its value.
+class AnimatedProgressBar extends StatelessWidget {
+  const AnimatedProgressBar({
+    required this.value,
+    this.color,
+    this.backgroundColor,
+    this.height = 8,
+    super.key,
+  });
+
+  final double value;
+  final Color? color;
+  final Color? backgroundColor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: target),
+      duration: AppMotion.slow,
+      curve: AppMotion.curve,
+      builder: (context, animated, _) => ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: LinearProgressIndicator(
+          value: animated,
+          minHeight: height,
+          color: color ?? context.colors.primary,
+          backgroundColor: backgroundColor ?? context.palette.surfaceAlt,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small label + value pair used in summary cards.
+class MetricColumn extends StatelessWidget {
+  const MetricColumn({
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.labelColor,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+    super.key,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final Color? labelColor;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: crossAxisAlignment,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label,
+            style: context.text.labelMedium?.copyWith(color: labelColor),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            value,
+            style: context.text.titleMedium?.copyWith(
+              color: valueColor,
+              fontFeatures: AppTypography.tabular,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Small rounded status label.
+class StatusPill extends StatelessWidget {
+  const StatusPill({required this.label, required this.color, this.icon, super.key});
+
+  final String label;
+  final Color color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withAlpha(30),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(label,
+              style: context.text.labelSmall
+                  ?.copyWith(color: color, letterSpacing: 0)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Friendly empty state with an icon, a message and an optional action.
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    required this.message,
+    this.icon = Icons.inbox_outlined,
+    this.title,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
+
+  final String message;
+  final IconData icon;
+  final String? title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl, horizontal: AppSpacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: palette.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 32, color: context.colors.primary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (title != null) ...[
+            Text(title!,
+                style: context.text.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+          ],
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: context.text.bodyMedium?.copyWith(color: palette.textSecondary),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.tonalIcon(
+              onPressed: onAction,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Search input with the app's look.
+class AppSearchField extends StatefulWidget {
+  const AppSearchField({
+    required this.hint,
+    required this.onChanged,
+    this.initialValue = '',
+    this.trailing,
+    super.key,
+  });
+
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final String initialValue;
+  final Widget? trailing;
+
+  @override
+  State<AppSearchField> createState() => _AppSearchFieldState();
+}
+
+class _AppSearchFieldState extends State<AppSearchField> {
+  late final _controller = TextEditingController(text: widget.initialValue);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              prefixIcon: const Icon(Icons.search_rounded),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controller,
+                builder: (context, value, _) => value.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .deleteButtonTooltip,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () {
+                          _controller.clear();
+                          widget.onChanged('');
+                        },
+                      ),
+              ),
+            ),
+            onChanged: widget.onChanged,
+          ),
+        ),
+        if (widget.trailing != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          widget.trailing!,
+        ],
+      ],
+    );
+  }
+}
+
+/// Square icon button matching input height, used next to search fields.
+class SquareIconButton extends StatelessWidget {
+  const SquareIconButton({
+    required this.icon,
+    required this.onPressed,
+    this.tooltip,
+    this.active = false,
+    this.badge = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final VoidCallback onPressed;
+  final String? tooltip;
+  final bool active;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final primary = context.colors.primary;
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        color: active ? primary : palette.surfaceAlt,
+        borderRadius: AppRadius.medium,
+        child: InkWell(
+          borderRadius: AppRadius.medium,
+          onTap: onPressed,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Badge(
+              isLabelVisible: badge,
+              smallSize: 8,
+              alignment: const AlignmentDirectional(0.5, -0.5),
+              child: Center(
+                child: Icon(icon,
+                    color: active ? context.colors.onPrimary : palette.textPrimary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Icon for an expense subcategory (replaces the old emojis).
+IconData subcategoryIcon(String? subcategory) {
+  switch (subcategory) {
+    case 'Food & Dining':
+    case 'Food':
+      return Icons.restaurant_rounded;
+    case 'Groceries':
+      return Icons.shopping_cart_outlined;
+    case 'Transport':
+      return Icons.directions_car_outlined;
+    case 'Shopping':
+      return Icons.shopping_bag_outlined;
+    case 'Bills & Utilities':
+      return Icons.receipt_outlined;
+    case 'Rent / Housing':
+      return Icons.home_outlined;
+    case 'Health':
+      return Icons.favorite_outline_rounded;
+    case 'Entertainment':
+      return Icons.movie_outlined;
+    case 'Education':
+      return Icons.school_outlined;
+    case 'Travel':
+      return Icons.flight_takeoff_rounded;
+    case 'Subscriptions':
+      return Icons.subscriptions_outlined;
+    case 'Personal Care':
+      return Icons.spa_outlined;
+    case 'Family':
+      return Icons.family_restroom_rounded;
+    case 'Hotel':
+      return Icons.hotel_outlined;
+    case 'Tickets':
+      return Icons.confirmation_number_outlined;
+    case 'Activities':
+      return Icons.hiking_rounded;
+    default:
+      return Icons.payments_outlined;
+  }
+}
+
+/// Stable accent color for a subcategory name.
+Color subcategoryColor(String? subcategory) {
+  const map = {
+    'Food & Dining': Color(0xFFD9826A),
+    'Food': Color(0xFFD9826A),
+    'Groceries': Color(0xFF4FA38A),
+    'Transport': Color(0xFF5486B5),
+    'Shopping': Color(0xFF7D6BB3),
+    'Bills & Utilities': Color(0xFFC8923E),
+    'Rent / Housing': Color(0xFF176B65),
+    'Health': Color(0xFFB0657F),
+    'Entertainment': Color(0xFF8A6BB3),
+    'Education': Color(0xFF3F7FA8),
+    'Travel': Color(0xFF5486B5),
+    'Subscriptions': Color(0xFF6B7FB3),
+    'Personal Care': Color(0xFFB0657F),
+    'Family': Color(0xFF8A9A5B),
+    'Hotel': Color(0xFF7D6BB3),
+    'Tickets': Color(0xFF5486B5),
+    'Activities': Color(0xFF4FA38A),
+  };
+  return map[subcategory] ?? AppColors.primary;
+}
+
+/// Icon for a top-level category type.
+IconData categoryTypeIcon(String type) {
+  switch (type) {
+    case 'special':
+      return Icons.shopping_bag_outlined;
+    case 'travel':
+      return Icons.flight_takeoff_rounded;
+    case 'savings':
+      return Icons.savings_outlined;
+    default:
+      return Icons.receipt_long_outlined;
+  }
+}

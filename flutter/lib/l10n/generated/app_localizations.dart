@@ -1929,6 +1929,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export failed: {error}'**
   String exportFailed(String error);
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get navExpenses;
+
+  /// No description provided for @navPurchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases'**
+  String get navPurchases;
+
+  /// No description provided for @monthOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly overview'**
+  String get monthOverview;
+
+  /// No description provided for @spentThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent this month'**
+  String get spentThisMonth;
+
+  /// No description provided for @quickActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get quickActions;
+
+  /// No description provided for @yourBudgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Your budgets'**
+  String get yourBudgets;
+
+  /// No description provided for @transactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get transactions;
+
+  /// No description provided for @analytics.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics'**
+  String get analytics;
+
+  /// No description provided for @byCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'By category'**
+  String get byCategory;
+
+  /// No description provided for @byWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'By week'**
+  String get byWeek;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeAll;
+
+  /// No description provided for @setBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Set budget'**
+  String get setBudget;
+
+  /// No description provided for @noBudgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a monthly budget to see what\'s left to spend.'**
+  String get noBudgetHint;
+
+  /// No description provided for @expenseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get expenseShort;
+
+  /// No description provided for @purchaseShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase'**
+  String get purchaseShort;
+
+  /// No description provided for @tripShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip'**
+  String get tripShort;
+
+  /// No description provided for @goalShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get goalShort;
+
+  /// No description provided for @savingsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings progress'**
+  String get savingsProgress;
+
+  /// No description provided for @tripsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trips'**
+  String get tripsLabel;
+
+  /// No description provided for @inProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get inProgress;
+
+  /// No description provided for @completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get completed;
+
+  /// No description provided for @overBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Over budget'**
+  String get overBudget;
+
+  /// No description provided for @onTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'On track'**
+  String get onTrack;
+
+  /// No description provided for @noTripsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan a trip budget and track its expenses in any currency.'**
+  String get noTripsHint;
+
+  /// No description provided for @ofBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'of {amount}'**
+  String ofBudget(String amount);
+
+  /// No description provided for @overBudgetBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Over budget by {amount}'**
+  String overBudgetBy(String amount);
+
+  /// No description provided for @leftToSpend.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left to spend'**
+  String leftToSpend(String amount);
+
+  /// No description provided for @navPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans'**
+  String get navPlans;
+
+  /// No description provided for @plansSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases, trips and savings goals'**
+  String get plansSubtitle;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
 }
 
 class _AppLocalizationsDelegate

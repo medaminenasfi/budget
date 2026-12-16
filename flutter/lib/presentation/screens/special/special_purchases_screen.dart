@@ -8,9 +8,13 @@ import '../../../data/local/database.dart';
 import '../../../logic/budget_providers.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/goal_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class SpecialPurchasesScreen extends ConsumerWidget {
-  const SpecialPurchasesScreen({super.key});
+  const SpecialPurchasesScreen({this.embedded = false, super.key});
+
+  /// Inside the Plans tab the screen shows no app bar of its own.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,7 +22,7 @@ class SpecialPurchasesScreen extends ConsumerWidget {
     final summary = ref.watch(specialSummaryProvider);
     final items = ref.watch(specialPurchasesProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.specialPurchases)),
+      appBar: embedded ? null : AppBar(title: Text(l10n.specialPurchases)),
       body: summary.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => LoadError(error),
@@ -32,28 +36,37 @@ class SpecialPurchasesScreen extends ConsumerWidget {
                     query.isEmpty || item.title.toLowerCase().contains(query))
                 .toList();
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              padding: AppSpacing.pagePadding,
               children: [
                 SummaryMetricsCard(
                   summary: purchaseSummary,
                   budgetLabel: l10n.target,
                   spentLabel: l10n.funded,
+                  isGoal: true,
                 ),
-                const SizedBox(height: 12),
-                Text(l10n.specialIntro,
-                    style: TextStyle(color: subtleTextColor(context))),
-                const SizedBox(height: 18),
-                TextField(
-                  decoration: InputDecoration(
-                    labelText: l10n.searchPurchases,
-                    prefixIcon: const Icon(Icons.search),
-                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(l10n.specialIntro, style: context.text.bodySmall),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppSearchField(
+                  hint: l10n.searchPurchases,
+                  initialValue: ref.read(specialSearchProvider),
                   onChanged: (value) =>
                       ref.read(specialSearchProvider.notifier).state = value,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.md),
                 if (visible.isEmpty)
-                  EmptyMessage(l10n.noSpecialPurchases)
+                  EmptyMessage(
+                    l10n.noSpecialPurchases,
+                    icon: Icons.shopping_bag_outlined,
+                    actionLabel: query.isEmpty ? l10n.addPurchase : null,
+                    onAction: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const AddSpecialPurchaseDialog(),
+                    ),
+                  )
                 else
                   ...visible.map(
                     (item) => Dismissible(
@@ -105,12 +118,13 @@ class SpecialPurchasesScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab-purchases',
         tooltip: l10n.addSpecialPurchase,
         onPressed: () => showDialog<void>(
           context: context,
           builder: (_) => const AddSpecialPurchaseDialog(),
         ),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: Text(l10n.addPurchase),
       ),
     );

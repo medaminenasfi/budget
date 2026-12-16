@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:smart_budget_manager/core/l10n.dart';
+import 'package:smart_budget_manager/core/theme/app_theme.dart';
 import 'package:smart_budget_manager/data/repositories/budget_repository.dart';
 import 'package:smart_budget_manager/logic/budget_providers.dart';
 import 'package:smart_budget_manager/presentation/widgets/charts.dart';
@@ -52,8 +53,8 @@ void main() {
       await tester.pumpWidget(
         Consumer(builder: (context, _, __) {
           return MaterialApp(
-            theme: ThemeData(brightness: Brightness.light),
-            darkTheme: ThemeData(brightness: Brightness.dark),
+            theme: buildAppTheme(Brightness.light),
+            darkTheme: buildAppTheme(Brightness.dark),
             home: Builder(
               builder: (context) {
                 light = subtleTextColor(context);
@@ -66,8 +67,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           themeMode: ThemeMode.dark,
-          theme: ThemeData(brightness: Brightness.light),
-          darkTheme: ThemeData(brightness: Brightness.dark),
+          theme: buildAppTheme(Brightness.light),
+          darkTheme: buildAppTheme(Brightness.dark),
           home: Builder(
             builder: (context) {
               dark = subtleTextColor(context);
