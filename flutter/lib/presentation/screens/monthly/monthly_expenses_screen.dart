@@ -35,13 +35,17 @@ class MonthlyExpensesScreen extends ConsumerWidget {
         appBar: AppBar(
           title: Text(l10n.monthlyExpenses),
           actions: [
-            IconButton(
-              tooltip: l10n.setMonthlyBudget,
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const SetBudgetDialog(),
+            // Labelled, so it is clear this edits the month's budget.
+            Tooltip(
+              message: l10n.setMonthlyBudget,
+              child: TextButton.icon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const SetBudgetDialog(),
+                ),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(l10n.budget),
               ),
-              icon: const Icon(Icons.account_balance_wallet_outlined),
             ),
             const SizedBox(width: AppSpacing.xs),
           ],

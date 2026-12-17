@@ -693,16 +693,22 @@ void invalidateMoneyProviders(WidgetRef ref) {
 
 /// Formats a TND-millimes total in the display [currency], converting with
 /// the stored rate (or [exchangeRate] when given).
-String formatAmount(int minorTnd, String currency, {double? exchangeRate}) {
+///
+/// With [whole], the amount is rounded to whole units ("2,041 TND") — use it
+/// for headline totals where millimes are noise; keep full precision for
+/// individual entries.
+String formatAmount(int minorTnd, String currency,
+    {double? exchangeRate, bool whole = false}) {
   if (currency == 'TND') {
-    final sign = minorTnd < 0 ? '-' : '';
+    final negative = whole ? (minorTnd / 1000).round() < 0 : minorTnd < 0;
+    final sign = negative ? '-' : '';
     final absolute = minorTnd.abs();
-    return '$sign${groupThousands((absolute / 1000).toStringAsFixed(3))} TND';
+    return '$sign${groupThousands((absolute / 1000).toStringAsFixed(whole ? 0 : 3))} TND';
   }
   final rate = exchangeRate ?? displayRateFor(currency);
   final converted = minorTnd / 1000 / rate;
-  final sign = converted < 0 ? '-' : '';
-  return '$sign${groupThousands(converted.abs().toStringAsFixed(2))} '
+  final sign = converted.round() < 0 || (!whole && converted < 0) ? '-' : '';
+  return '$sign${groupThousands(converted.abs().toStringAsFixed(whole ? 0 : 2))} '
       '${currencySymbol(currency)}';
 }
 

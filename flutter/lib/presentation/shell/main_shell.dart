@@ -163,7 +163,8 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final primary = context.colors.primary;
+    // Brand indigo in both themes (see the FAB theme).
+    const primary = AppColors.primary;
     return Semantics(
       selected: selected,
       button: true,
@@ -187,7 +188,7 @@ class _NavButton extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(item.selectedIcon,
-                          color: context.colors.onPrimary, size: 22),
+                          color: Colors.white, size: 22),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -196,7 +197,7 @@ class _NavButton extends StatelessWidget {
                           overflow: TextOverflow.fade,
                           softWrap: false,
                           style: context.text.labelLarge
-                              ?.copyWith(color: context.colors.onPrimary),
+                              ?.copyWith(color: Colors.white),
                         ),
                       ),
                     ],

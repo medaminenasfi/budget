@@ -44,6 +44,14 @@ void main() {
       // 3_400_000 millis TND at 3.4 TND/EUR → 1000.00 €
       expect(formatAmount(3400000, 'EUR', exchangeRate: 3.4), '1,000.00 €');
     });
+
+    test('whole rounds headline totals to whole units', () {
+      expect(formatAmount(2040516, 'TND', whole: true), '2,041 TND');
+      expect(formatAmount(-400, 'TND', whole: true), '0 TND');
+      expect(formatAmount(-1600, 'TND', whole: true), '-2 TND');
+      expect(formatAmount(3400000, 'EUR', exchangeRate: 3.4, whole: true),
+          '1,000 €');
+    });
   });
 
   group('subtleTextColor', () {

@@ -145,8 +145,9 @@ void main() {
       expect(find.textContaining('45.500 TND'), findsWidgets);
 
       await openTab(tester, 'Home');
-      expect(find.text('45.500 TND'), findsOneWidget); // hero "spent"
-      expect(find.textContaining('954.500 TND'), findsOneWidget); // left
+      // Headline totals are rounded to whole dinars.
+      expect(find.text('46 TND'), findsOneWidget); // hero "spent"
+      expect(find.textContaining('955 TND'), findsOneWidget); // left
     });
 
     testWidgets('search narrows the transaction list', (tester) async {
@@ -221,7 +222,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await settle(tester);
 
-      expect(find.textContaining('750.000 TND'), findsWidgets); // remaining
+      expect(find.textContaining('750 TND'), findsWidgets); // remaining
       final trips = await tester
           .runAsync(() => dbs.real.select(dbs.real.budgetTransactions).get());
       expect(trips!.single.convertedAmountMinor, 450000);

@@ -138,7 +138,8 @@ class _Greeting extends ConsumerWidget {
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: context.palette.border, width: 2),
+                border: Border.all(
+                    color: AppColors.primary.withAlpha(90), width: 2),
               ),
               child: UserAvatar(
                 name: user?.name ?? '?',
@@ -183,19 +184,6 @@ class _OverviewCard extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Quiet brand motif.
-          PositionedDirectional(
-            end: -40,
-            top: -50,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withAlpha(14),
-              ),
-            ),
-          ),
           Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -225,7 +213,7 @@ class _OverviewCard extends ConsumerWidget {
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        formatAmount(summary.spentMinor, currency),
+                        formatAmount(summary.spentMinor, currency, whole: true),
                         style: context.text.displaySmall?.copyWith(
                           color: onHero,
                           fontFeatures: AppTypography.tabular,
@@ -234,7 +222,7 @@ class _OverviewCard extends ConsumerWidget {
                     ),
                     if (hasBudget) ...[
                       const SizedBox(height: 2),
-                      Text(l10n.ofBudget(formatAmount(budget, currency)),
+                      Text(l10n.ofBudget(formatAmount(budget, currency, whole: true)),
                           style: context.text.bodyMedium
                               ?.copyWith(color: onHeroSoft)),
                       const SizedBox(height: AppSpacing.md),
@@ -248,9 +236,11 @@ class _OverviewCard extends ConsumerWidget {
                       Text(
                         over
                             ? l10n.overBudgetBy(
-                                formatAmount(-summary.remainingMinor, currency))
+                                formatAmount(-summary.remainingMinor, currency,
+                                    whole: true))
                             : l10n.leftToSpend(
-                                formatAmount(summary.remainingMinor, currency)),
+                                formatAmount(summary.remainingMinor, currency,
+                                    whole: true)),
                         style: context.text.titleSmall?.copyWith(
                           color: over ? const Color(0xFFFFD2CA) : onHero,
                           fontFeatures: AppTypography.tabular,
@@ -330,7 +320,11 @@ class _AlertsBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(budgetAlertsProvider).valueOrNull ?? const [];
+    // The monthly budget's usage is already shown on the hero card, so only
+    // surface alerts that add information (e.g. a trip nearing its budget).
+    final items = (ref.watch(budgetAlertsProvider).valueOrNull ?? const [])
+        .where((a) => !a.isMonthly)
+        .toList();
     if (items.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
     final warning = context.palette.warning;
@@ -497,7 +491,8 @@ class _BudgetCard extends ConsumerWidget {
               : l10n.noBudgetSet;
     } else {
       status =
-          l10n.remainingAmount(formatAmount(summary.remainingMinor, currency));
+          l10n.remainingAmount(
+          formatAmount(summary.remainingMinor, currency, whole: true));
     }
 
     return AppCard(
@@ -513,33 +508,44 @@ class _BudgetCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(categoryLabel(l10n, type),
-                        style: context.text.titleSmall),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(categoryLabel(l10n, type),
+                              style: context.text.titleSmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          formatAmount(summary.spentMinor, currency,
+                              whole: true),
+                          style: context.text.titleSmall
+                              ?.copyWith(fontFeatures: AppTypography.tabular),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 2),
-                    Text(
-                      status,
-                      style: context.text.bodySmall
-                          ?.copyWith(color: over ? palette.error : null),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            status,
+                            style: context.text.bodySmall
+                                ?.copyWith(color: over ? palette.error : null),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (hasBudget)
+                          Text(
+                            isGoal ? l10n.funded : l10n.spent,
+                            style: context.text.labelSmall,
+                          ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatAmount(summary.spentMinor, currency),
-                    style: context.text.titleSmall
-                        ?.copyWith(fontFeatures: AppTypography.tabular),
-                  ),
-                  if (hasBudget)
-                    Text(
-                      isGoal ? l10n.funded : l10n.spent,
-                      style: context.text.labelSmall,
-                    ),
-                ],
               ),
             ],
           ),

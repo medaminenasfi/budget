@@ -142,7 +142,7 @@ class SpendingPieChart extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(formatAmount(total, currency).split(' ').first,
+                      Text(formatAmount(total, currency, whole: true).split(' ').first,
                           style: context.text.titleSmall
                               ?.copyWith(fontFeatures: AppTypography.tabular)),
                       Text(currency, style: context.text.labelSmall),

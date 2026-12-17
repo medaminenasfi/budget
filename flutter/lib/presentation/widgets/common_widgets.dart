@@ -324,7 +324,7 @@ class SummaryMetricsCard extends ConsumerWidget {
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        formatAmount(summary.spentMinor, currency),
+                        formatAmount(summary.spentMinor, currency, whole: true),
                         style: context.text.headlineMedium
                             ?.copyWith(fontFeatures: AppTypography.tabular),
                       ),
@@ -348,7 +348,9 @@ class SummaryMetricsCard extends ConsumerWidget {
                 child: MetricColumn(
                   label: budgetLabel ?? l10n.budget,
                   value:
-                      hasBudget ? formatAmount(budget, currency) : l10n.notSet,
+                      hasBudget
+                      ? formatAmount(budget, currency, whole: true)
+                      : l10n.notSet,
                 ),
               ),
               Container(width: 1, height: 32, color: palette.border),
@@ -358,7 +360,8 @@ class SummaryMetricsCard extends ConsumerWidget {
                   label: l10n.remaining,
                   value: budget == null
                       ? l10n.notSet
-                      : formatAmount(summary.remainingMinor, currency),
+                      : formatAmount(summary.remainingMinor, currency,
+                          whole: true),
                   valueColor: over ? palette.error : null,
                 ),
               ),

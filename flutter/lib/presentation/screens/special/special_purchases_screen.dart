@@ -47,12 +47,15 @@ class SpecialPurchasesScreen extends ConsumerWidget {
                     spentLabel: l10n.funded,
                     isGoal: true,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child:
-                        Text(l10n.specialIntro, style: context.text.bodySmall),
-                  ),
+                  // How-it-works hint only until the first item exists.
+                  if (list.isEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(l10n.specialIntro,
+                          style: context.text.bodySmall),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   AppSearchField(
                     hint: l10n.searchPurchases,

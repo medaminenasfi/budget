@@ -454,9 +454,11 @@ ThemeData buildAppTheme(Brightness brightness) {
         shape: buttonShape,
       ),
     ),
+    // Solid brand indigo in both themes: the pale dark-mode primary looks
+    // washed out on large filled shapes.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: primary,
-      foregroundColor: scheme.onPrimary,
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
       elevation: 2,
       focusElevation: 2,
       hoverElevation: 3,
