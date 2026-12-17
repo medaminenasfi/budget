@@ -316,28 +316,6 @@ void main() {
     });
   });
 
-  group('debt balances (repository only — the Debt Tracker UI was removed)',
-      () {
-    test('partial payment reduces the balance; overpayment settles at 0',
-        () async {
-      await repo.addDebt(
-          personName: 'Karim',
-          direction: 'i_owe',
-          amountMinor: 500000,
-          currency: 'TND');
-      var debt = (await repo.debts()).single;
-      await repo.payDebt(debt: debt, payMinor: 150000);
-      debt = (await repo.debts()).single;
-      expect(debt.amountMinor, 350000);
-      expect(debt.originalAmountMinor, 500000);
-
-      await repo.payDebt(debt: debt, payMinor: 999999);
-      expect(await repo.debts(), isEmpty);
-      final settled = (await repo.debts(settled: true)).single;
-      expect(settled.amountMinor, 0);
-    });
-  });
-
   group('input validation', () {
     test('parses comma and dot decimals into minor units', () {
       expect(parseCurrencyMinor('12,5', 'TND'), 12500);
@@ -362,7 +340,7 @@ void main() {
     });
 
     test('formats large amounts without precision loss', () {
-      expect(formatAmount(999999999000, 'TND'), '999999999.000 TND');
+      expect(formatAmount(999999999000, 'TND'), '999,999,999.000 TND');
       expect(minorToInput(1234567, 'TND'), '1234.567');
       expect(minorToInput(1999, 'EUR'), '19.99');
     });

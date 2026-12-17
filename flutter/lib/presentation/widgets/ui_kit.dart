@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../../core/theme/app_theme.dart';
 
@@ -497,5 +498,126 @@ IconData categoryTypeIcon(String type) {
       return Icons.savings_outlined;
     default:
       return Icons.receipt_long_outlined;
+  }
+}
+
+/// Wrap a Scaffold in this so its [AutoHideFab] slides away while the user
+/// scrolls down (to read what is under it) and returns on scroll up.
+class FabScrollScope extends StatefulWidget {
+  const FabScrollScope({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<FabScrollScope> createState() => _FabScrollScopeState();
+}
+
+class _FabScrollScopeState extends State<FabScrollScope> {
+  final _visible = ValueNotifier<bool>(true);
+
+  @override
+  void dispose() {
+    _visible.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(UserScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    switch (notification.direction) {
+      case ScrollDirection.reverse:
+        // Content moves up: the user reads further down.
+        if (notification.metrics.extentAfter > 0) _visible.value = false;
+      case ScrollDirection.forward:
+        _visible.value = true;
+      case ScrollDirection.idle:
+        // Back at the top, or nothing left to scroll: always show it.
+        if (notification.metrics.extentBefore == 0) _visible.value = true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<UserScrollNotification>(
+      onNotification: _onScroll,
+      child: _FabVisibility(notifier: _visible, child: widget.child),
+    );
+  }
+}
+
+class _FabVisibility extends InheritedWidget {
+  const _FabVisibility({required this.notifier, required super.child});
+
+  final ValueNotifier<bool> notifier;
+
+  @override
+  bool updateShouldNotify(_FabVisibility oldWidget) =>
+      notifier != oldWidget.notifier;
+}
+
+/// A floating action button that hides while its [FabScrollScope] scrolls
+/// down. Outside a scope it is always shown.
+class AutoHideFab extends StatelessWidget {
+  const AutoHideFab({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final notifier =
+        context.dependOnInheritedWidgetOfExactType<_FabVisibility>()?.notifier;
+    if (notifier == null) return child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: notifier,
+      builder: (context, visible, child) => IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : const Offset(0, 2),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: child,
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Keeps the phone-first layout readable on tablets and desktop windows:
+/// from [breakpoint] up, the whole app (pages, dialogs, sheets) is laid out
+/// in a centered column [maxWidth] wide, with the background filling the
+/// sides.
+class ResponsiveFrame extends StatelessWidget {
+  const ResponsiveFrame({required this.child, super.key});
+
+  static const breakpoint = 700.0;
+  static const maxWidth = 600.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.size.width < breakpoint) return child;
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Center(
+        child: SizedBox(
+          width: maxWidth,
+          child: MediaQuery(
+            data: media.copyWith(
+              size: Size(maxWidth, media.size.height),
+              padding: media.padding.copyWith(left: 0, right: 0),
+              viewPadding: media.viewPadding.copyWith(left: 0, right: 0),
+            ),
+            child: ClipRect(child: child),
+          ),
+        ),
+      ),
+    );
   }
 }

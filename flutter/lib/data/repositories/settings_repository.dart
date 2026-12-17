@@ -28,7 +28,9 @@ class SettingsRepository {
 
   Future<String> getCurrency() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_currencyKey) ?? 'TND';
+    final saved = prefs.getString(_currencyKey);
+    // Only TND, EUR and USD are offered now.
+    return kSupportedCurrencies.contains(saved) ? saved! : 'TND';
   }
 
   Future<void> setCurrency(String currency) async {

@@ -30,91 +30,95 @@ class MonthlyExpensesScreen extends ConsumerWidget {
           builder: (_) => const AddExpenseDialog(),
         );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.monthlyExpenses),
-        actions: [
-          IconButton(
-            tooltip: l10n.setMonthlyBudget,
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => const SetBudgetDialog(),
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.monthlyExpenses),
+          actions: [
+            IconButton(
+              tooltip: l10n.setMonthlyBudget,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const SetBudgetDialog(),
+              ),
+              icon: const Icon(Icons.account_balance_wallet_outlined),
             ),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-        ],
-      ),
-      body: summary.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (monthlySummary) => expenses.when(
+            const SizedBox(width: AppSpacing.xs),
+          ],
+        ),
+        body: summary.when(
           skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
-          data: (items) => ListView(
-            padding: AppSpacing.pagePadding,
-            children: [
-              _MonthSelector(selectedMonth: selectedMonth),
-              const SizedBox(height: AppSpacing.md),
-              SummaryMetricsCard(summary: monthlySummary),
-              const SizedBox(height: AppSpacing.md),
-              AppSearchField(
-                hint: l10n.searchExpenses,
-                initialValue: ref.read(monthlySearchProvider),
-                onChanged: (value) =>
-                    ref.read(monthlySearchProvider.notifier).state = value,
-                trailing: SquareIconButton(
-                  icon: Icons.tune_rounded,
-                  tooltip: l10n.filters,
-                  active: filterVisible,
-                  badge: hasFilters && !filterVisible,
-                  onPressed: () => ref
-                      .read(filterVisibleProvider.notifier)
-                      .state = !filterVisible,
-                ),
-              ),
-              AnimatedSize(
-                duration: AppMotion.medium,
-                curve: AppMotion.curve,
-                alignment: Alignment.topCenter,
-                child: filterVisible
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.sm),
-                        child: _MonthlyFilterPanel(
-                            allItems: allExpenses.valueOrNull ?? const []),
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-              if (items.isNotEmpty) ...[
+          data: (monthlySummary) => expenses.when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => LoadError(error),
+            data: (items) => ListView(
+              padding: AppSpacing.pagePadding,
+              children: [
+                _MonthSelector(selectedMonth: selectedMonth),
                 const SizedBox(height: AppSpacing.md),
-                SpendingAnalyticsCard(items: items),
+                SummaryMetricsCard(summary: monthlySummary),
+                const SizedBox(height: AppSpacing.md),
+                AppSearchField(
+                  hint: l10n.searchExpenses,
+                  initialValue: ref.read(monthlySearchProvider),
+                  onChanged: (value) =>
+                      ref.read(monthlySearchProvider.notifier).state = value,
+                  trailing: SquareIconButton(
+                    icon: Icons.tune_rounded,
+                    tooltip: l10n.filters,
+                    active: filterVisible,
+                    badge: hasFilters && !filterVisible,
+                    onPressed: () => ref
+                        .read(filterVisibleProvider.notifier)
+                        .state = !filterVisible,
+                  ),
+                ),
+                AnimatedSize(
+                  duration: AppMotion.medium,
+                  curve: AppMotion.curve,
+                  alignment: Alignment.topCenter,
+                  child: filterVisible
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.sm),
+                          child: _MonthlyFilterPanel(
+                              allItems: allExpenses.valueOrNull ?? const []),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+                if (items.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  SpendingAnalyticsCard(items: items),
+                ],
+                SectionHeader(
+                  l10n.transactions,
+                  trailing: items.isEmpty
+                      ? null
+                      : StatusPill(
+                          label: '${items.length}',
+                          color: context.colors.primary),
+                ),
+                if (items.isEmpty)
+                  EmptyMessage(
+                    l10n.noExpensesYet,
+                    icon: Icons.receipt_long_outlined,
+                  )
+                else
+                  ..._groupByDay(context, items),
               ],
-              SectionHeader(
-                l10n.transactions,
-                trailing: items.isEmpty
-                    ? null
-                    : StatusPill(
-                        label: '${items.length}',
-                        color: context.colors.primary),
-              ),
-              if (items.isEmpty)
-                EmptyMessage(
-                  l10n.noExpensesYet,
-                  icon: Icons.receipt_long_outlined,
-                )
-              else
-                ..._groupByDay(context, items),
-            ],
+            ),
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab-expenses',
-        tooltip: l10n.addExpense,
-        onPressed: addExpense,
-        child: const Icon(Icons.add_rounded),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton(
+            heroTag: 'fab-expenses',
+            tooltip: l10n.addExpense,
+            onPressed: addExpense,
+            child: const Icon(Icons.add_rounded),
+          ),
+        ),
       ),
     );
   }

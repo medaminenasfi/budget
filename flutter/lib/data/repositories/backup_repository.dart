@@ -36,7 +36,6 @@ class BackupRepository {
         _db.budgetTransactions,
         _db.contributions,
         _db.exchangeRates,
-        _db.debts,
       ];
 
   /// Every backed-up table as one JSON document.
@@ -110,6 +109,14 @@ class BackupRepository {
             batch.insertAll(table, rows, mode: InsertMode.insertOrReplace));
         count += rows.length;
       }
+      // Backups made before the Debt Tracker was removed still carry its
+      // category; drop it unless something refers to it.
+      await _db.customStatement(
+        "DELETE FROM categories WHERE type = 'debt' "
+        'AND id NOT IN (SELECT category_id FROM transactions) '
+        'AND id NOT IN (SELECT category_id FROM budgets) '
+        'AND id NOT IN (SELECT category_id FROM recurring_rules)',
+      );
     });
     return count;
   }
@@ -124,7 +131,6 @@ class BackupRepository {
     }
     if (table == _db.contributions) return Contribution.fromJson(json);
     if (table == _db.exchangeRates) return ExchangeRate.fromJson(json);
-    if (table == _db.debts) return Debt.fromJson(json);
     throw StateError('Unknown table ${table.actualTableName}');
   }
 }

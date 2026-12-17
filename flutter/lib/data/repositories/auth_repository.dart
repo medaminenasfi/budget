@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,10 +12,102 @@ import '../local/database.dart';
 import '../../core/google_config.dart';
 import 'settings_repository.dart';
 
-/// Hashes a plain-text password with SHA-256.
-String _hashPassword(String password) {
-  final bytes = utf8.encode(password);
-  return sha256.convert(bytes).toString();
+const int kMinPasswordLength = 6;
+
+final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+/// Whether [email] looks like a usable address (name@domain.tld).
+bool isValidEmail(String email) => _emailPattern.hasMatch(email.trim());
+
+String normalizeEmail(String email) => email.trim().toLowerCase();
+
+/// Password hashing: PBKDF2-HMAC-SHA256 with a random salt, stored as
+/// `pbkdf2$<iterations>$<salt>$<hash>`. Older accounts stored a bare SHA-256
+/// hex digest; those still verify and are upgraded on the next sign-in.
+class PasswordHasher {
+  static const iterations = 20000;
+
+  static String hash(String password, {String? salt, int? rounds}) {
+    final useSalt = salt ?? _newSalt();
+    final useRounds = rounds ?? iterations;
+    final digest =
+        _pbkdf2(utf8.encode(password), utf8.encode(useSalt), useRounds);
+    return 'pbkdf2\$$useRounds\$$useSalt\$${base64Url.encode(digest)}';
+  }
+
+  static bool verify(String password, String stored) {
+    if (stored.startsWith('pbkdf2\$')) {
+      final parts = stored.split('\$');
+      if (parts.length != 4) return false;
+      final rounds = int.tryParse(parts[1]);
+      if (rounds == null || rounds <= 0) return false;
+      return _equal(hash(password, salt: parts[2], rounds: rounds), stored);
+    }
+    return _equal(legacySha256(password), stored);
+  }
+
+  /// [hash] off the UI thread (a background isolate where available).
+  static Future<String> hashAsync(String password) =>
+      compute(_hashEntry, password);
+
+  /// [verify] off the UI thread.
+  static Future<bool> verifyAsync(String password, String stored) =>
+      compute(_verifyEntry, [password, stored]);
+
+  static String _hashEntry(String password) => hash(password);
+
+  static bool _verifyEntry(List<String> args) => verify(args[0], args[1]);
+
+  /// True when [stored] uses the old unsalted format.
+  static bool needsUpgrade(String stored) => !stored.startsWith('pbkdf2\$');
+
+  static String legacySha256(String password) =>
+      sha256.convert(utf8.encode(password)).toString();
+
+  static String _newSalt() {
+    final random = Random.secure();
+    return base64Url
+        .encode(List<int>.generate(16, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+  }
+
+  // Single-block PBKDF2 (32-byte output = one SHA-256 block).
+  static List<int> _pbkdf2(List<int> password, List<int> salt, int rounds) {
+    final hmac = Hmac(sha256, password);
+    var u = hmac.convert([...salt, 0, 0, 0, 1]).bytes;
+    final out = List<int>.from(u);
+    for (var i = 1; i < rounds; i++) {
+      u = hmac.convert(u).bytes;
+      for (var k = 0; k < out.length; k++) {
+        out[k] ^= u[k];
+      }
+    }
+    return out;
+  }
+
+  static bool _equal(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+}
+
+enum SignUpError { invalidName, invalidEmail, passwordTooShort, emailTaken }
+
+enum LoginError { wrongCredentials, googleAccount }
+
+/// Either the signed-in profile or the reason it failed.
+class AuthResult<E> {
+  const AuthResult.success(UserProfile this.profile) : error = null;
+  const AuthResult.failure(E this.error) : profile = null;
+
+  final UserProfile? profile;
+  final E? error;
+
+  bool get isSuccess => profile != null;
 }
 
 /// Handles local email/password authentication against the SQLite UserProfiles table.
@@ -24,25 +117,43 @@ class LocalAuthRepository {
   final AppDatabase _db;
   final SettingsRepository _settings;
 
-  /// Signs up a new user. Returns null if email is already taken.
-  Future<UserProfile?> signUp({
+  Future<UserProfile?> _byEmail(String email) async {
+    final rows = await (_db.select(_db.userProfiles)
+          ..where((p) => p.email.equals(normalizeEmail(email)))
+          ..limit(1))
+        .get();
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<bool> emailExists(String email) async =>
+      (await _byEmail(email)) != null;
+
+  /// Creates an account and starts its session.
+  Future<AuthResult<SignUpError>> signUp({
     required String name,
     required String email,
     required String password,
     required String region,
     required String currency,
   }) async {
-    final existing = await (_db.select(_db.userProfiles)
-          ..where((p) => p.email.equals(email.toLowerCase().trim()))
-          ..limit(1))
-        .get();
-    if (existing.isNotEmpty) return null; // email already exists
+    if (name.trim().isEmpty) {
+      return const AuthResult.failure(SignUpError.invalidName);
+    }
+    if (!isValidEmail(email)) {
+      return const AuthResult.failure(SignUpError.invalidEmail);
+    }
+    if (password.length < kMinPasswordLength) {
+      return const AuthResult.failure(SignUpError.passwordTooShort);
+    }
+    if (await emailExists(email)) {
+      return const AuthResult.failure(SignUpError.emailTaken);
+    }
 
     final id = await _db.into(_db.userProfiles).insert(
           UserProfilesCompanion.insert(
             name: name.trim(),
-            email: email.toLowerCase().trim(),
-            passwordHash: Value(_hashPassword(password)),
+            email: normalizeEmail(email),
+            passwordHash: Value(await PasswordHasher.hashAsync(password)),
             region: Value(region),
             createdAt: DateTime.now(),
           ),
@@ -52,24 +163,36 @@ class LocalAuthRepository {
     await _settings.saveSession(id);
     await _settings.setOnboardingDone();
 
-    return await _settings.getProfileById(id);
+    return AuthResult.success((await _settings.getProfileById(id))!);
   }
 
-  /// Logs in with email + password. Returns null if credentials are wrong.
-  Future<UserProfile?> login({
+  /// Logs in with email + password and starts the session.
+  Future<AuthResult<LoginError>> login({
     required String email,
     required String password,
   }) async {
-    final rows = await (_db.select(_db.userProfiles)
-          ..where((p) => p.email.equals(email.toLowerCase().trim()))
-          ..limit(1))
-        .get();
-    if (rows.isEmpty) return null;
-    final profile = rows.first;
-    if (profile.passwordHash == null) return null;
-    if (profile.passwordHash != _hashPassword(password)) return null;
+    final profile = await _byEmail(email);
+    if (profile == null) {
+      return const AuthResult.failure(LoginError.wrongCredentials);
+    }
+    final stored = profile.passwordHash;
+    if (stored == null) {
+      return AuthResult.failure(profile.isGoogleAccount
+          ? LoginError.googleAccount
+          : LoginError.wrongCredentials);
+    }
+    if (!await PasswordHasher.verifyAsync(password, stored)) {
+      return const AuthResult.failure(LoginError.wrongCredentials);
+    }
+    if (PasswordHasher.needsUpgrade(stored)) {
+      await (_db.update(_db.userProfiles)
+            ..where((p) => p.id.equals(profile.id)))
+          .write(UserProfilesCompanion(
+              passwordHash: Value(await PasswordHasher.hashAsync(password))));
+    }
     await _settings.saveSession(profile.id);
-    return profile;
+    await _settings.setOnboardingDone();
+    return AuthResult.success(profile);
   }
 
   /// Signs out the current user.
@@ -88,22 +211,25 @@ class LocalAuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {
-    if (newPassword.length < 6) return ChangePasswordError.tooShort;
+    if (newPassword.length < kMinPasswordLength) {
+      return ChangePasswordError.tooShort;
+    }
     final rows = await (_db.select(_db.userProfiles)
           ..where((p) => p.id.equals(userId))
           ..limit(1))
         .get();
     if (rows.isEmpty) return ChangePasswordError.notFound;
     final profile = rows.first;
-    if (profile.isGoogleAccount || profile.passwordHash == null) {
+    if (profile.passwordHash == null) {
       return ChangePasswordError.googleAccount;
     }
-    if (profile.passwordHash != _hashPassword(currentPassword)) {
+    if (!await PasswordHasher.verifyAsync(
+        currentPassword, profile.passwordHash!)) {
       return ChangePasswordError.wrongCurrent;
     }
     await (_db.update(_db.userProfiles)..where((p) => p.id.equals(userId)))
         .write(UserProfilesCompanion(
-      passwordHash: Value(_hashPassword(newPassword)),
+      passwordHash: Value(await PasswordHasher.hashAsync(newPassword)),
     ));
     return null;
   }
@@ -126,15 +252,19 @@ class GoogleAuthRepository {
     return kGoogleWebClientId;
   }
 
+  /// The web build needs a client ID; Android and iOS find their OAuth
+  /// client from the package name / bundle id and signing key.
+  static bool get isConfigured => !kIsWeb || _clientId.isNotEmpty;
+
   static final _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    clientId: _clientId.isEmpty ? null : _clientId,
+    clientId: kIsWeb && _clientId.isNotEmpty ? _clientId : null,
   );
 
   /// Initiates Google Sign-In. Returns null if the user cancelled.
   /// Throws [GoogleSignInFailure] when configuration or the Google SDK fails.
   Future<UserProfile?> signInWithGoogle() async {
-    if (_clientId.isEmpty) {
+    if (!isConfigured) {
       throw GoogleSignInFailure(
         'Google Sign-In is not configured. Start the app with '
         '--dart-define=GOOGLE_WEB_CLIENT_ID=your-client-id. '
@@ -154,11 +284,12 @@ class GoogleAuthRepository {
 
       if (existing.isNotEmpty) {
         await _settings.saveSession(existing.first.id);
+        await _settings.setOnboardingDone();
         return existing.first;
       }
 
       final byEmail = await (_db.select(_db.userProfiles)
-            ..where((p) => p.email.equals(signedIn.email.toLowerCase().trim()))
+            ..where((p) => p.email.equals(normalizeEmail(signedIn.email)))
             ..limit(1))
           .get();
 
@@ -170,13 +301,14 @@ class GoogleAuthRepository {
           isGoogleAccount: const Value(true),
         ));
         await _settings.saveSession(byEmail.first.id);
-        return byEmail.first;
+        await _settings.setOnboardingDone();
+        return (await _settings.getProfileById(byEmail.first.id))!;
       }
 
       final id = await _db.into(_db.userProfiles).insert(
             UserProfilesCompanion.insert(
               name: signedIn.displayName ?? signedIn.email.split('@').first,
-              email: signedIn.email.toLowerCase().trim(),
+              email: normalizeEmail(signedIn.email),
               avatarPath: Value(signedIn.photoUrl),
               isGoogleAccount: const Value(true),
               googleId: Value(signedIn.id),

@@ -26,6 +26,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
   bool _obscurePassword = true;
 
   // Step 2 — region & currency
@@ -41,23 +42,53 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _confirmCtrl.dispose();
     super.dispose();
   }
 
-  void _nextPage() {
+  String _signUpMessage(SignUpError error) {
+    final l10n = context.l10n;
+    switch (error) {
+      case SignUpError.invalidName:
+        return l10n.enterName;
+      case SignUpError.invalidEmail:
+        return l10n.enterValidEmail;
+      case SignUpError.passwordTooShort:
+        return l10n.passwordTooShort;
+      case SignUpError.emailTaken:
+        return l10n.emailRegistered;
+    }
+  }
+
+  Future<void> _nextPage() async {
     if (_page == 0) {
+      final l10n = context.l10n;
+      String? problem;
       if (_nameCtrl.text.trim().isEmpty) {
-        setState(() => _error = context.l10n.enterName);
+        problem = l10n.enterName;
+      } else if (!isValidEmail(_emailCtrl.text)) {
+        problem = l10n.enterValidEmail;
+      } else if (_passwordCtrl.text.length < kMinPasswordLength) {
+        problem = l10n.passwordTooShort;
+      } else if (_passwordCtrl.text != _confirmCtrl.text) {
+        problem = l10n.passwordsDontMatch;
+      } else {
+        try {
+          if (await ref
+              .read(localAuthRepositoryProvider)
+              .emailExists(_emailCtrl.text)) {
+            problem = l10n.emailRegistered;
+          }
+        } catch (_) {
+          problem = l10n.authUnexpectedError;
+        }
+      }
+      if (!mounted) return;
+      if (problem != null) {
+        setState(() => _error = problem);
         return;
       }
-      if (!_emailCtrl.text.contains('@')) {
-        setState(() => _error = context.l10n.enterValidEmail);
-        return;
-      }
-      if (_passwordCtrl.text.length < 6) {
-        setState(() => _error = context.l10n.passwordTooShort);
-        return;
-      }
+      FocusScope.of(context).unfocus();
     }
     setState(() => _error = null);
     _pageController.nextPage(
@@ -72,24 +103,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _loading = true;
       _error = null;
     });
-    final repo = ref.read(localAuthRepositoryProvider);
-    final profile = await repo.signUp(
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-      password: _passwordCtrl.text,
-      region: _region,
-      currency: _currency,
-    );
-    if (!mounted) return;
-    if (profile == null) {
+    final AuthResult<SignUpError> result;
+    try {
+      result = await ref.read(localAuthRepositoryProvider).signUp(
+            name: _nameCtrl.text.trim(),
+            email: _emailCtrl.text.trim(),
+            password: _passwordCtrl.text,
+            region: _region,
+            currency: _currency,
+          );
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = context.l10n.emailRegistered;
+        _error = context.l10n.authUnexpectedError;
       });
       return;
     }
-    ref.read(currentUserProvider.notifier).state = profile;
-    await ref.read(appCurrencyProvider.notifier).setCurrency(_currency);
+    if (!mounted) return;
+    if (!result.isSuccess) {
+      final error = result.error!;
+      setState(() {
+        _loading = false;
+        _error = _signUpMessage(error);
+      });
+      // Account problems are fixed on the first step.
+      if (_page != 0) _goToFirstStep();
+      return;
+    }
+    await completeSignIn(ref, result.profile!);
 
     // Offer biometric setup
     final biometricAvailable =
@@ -105,8 +147,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  void _goHome() {
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+  void _goHome() => goHomeAfterSignIn(context);
+
+  void _goToFirstStep() {
+    _pageController.previousPage(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+    setState(() => _page = 0);
   }
 
   Future<void> _googleSignIn() async {
@@ -123,7 +171,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         setState(() => _error = context.l10n.googleCancelled);
         return;
       }
-      ref.read(currentUserProvider.notifier).state = profile;
+      await completeSignIn(ref, profile);
+      if (!mounted) return;
       _goHome();
     } on GoogleSignInFailure catch (e) {
       if (!mounted) return;
@@ -218,22 +267,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ?.copyWith(color: subtleTextColor(context))),
           const SizedBox(height: 32),
           _field(
+            key: const ValueKey('signup-name'),
             controller: _nameCtrl,
             label: context.l10n.yourName,
             icon: Icons.person_outline,
             capitalization: TextCapitalization.words,
+            autofill: AutofillHints.name,
           ),
           const SizedBox(height: 16),
           _field(
+            key: const ValueKey('signup-email'),
             controller: _emailCtrl,
             label: context.l10n.emailAddress,
             icon: Icons.email_outlined,
             keyboard: TextInputType.emailAddress,
+            autofill: AutofillHints.email,
           ),
           const SizedBox(height: 16),
           TextField(
+            key: const ValueKey('signup-password'),
             controller: _passwordCtrl,
             obscureText: _obscurePassword,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.newPassword],
             decoration: InputDecoration(
               labelText: context.l10n.password,
               prefixIcon: const Icon(Icons.lock_outline),
@@ -249,6 +305,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('signup-confirm'),
+            controller: _confirmCtrl,
+            obscureText: _obscurePassword,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _loading ? null : _nextPage(),
+            decoration: InputDecoration(
+              labelText: context.l10n.confirmPassword,
+              prefixIcon: const Icon(Icons.lock_outline),
             ),
           ),
           if (_error != null) ...[
@@ -276,39 +344,42 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             width: double.infinity,
             height: 52,
             child: FilledButton(
+              key: const ValueKey('signup-continue'),
               onPressed: _loading ? null : _nextPage,
               child: Text(context.l10n.continueLabel,
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(context.l10n.or,
-                    style: TextStyle(color: subtleTextColor(context))),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: _loading ? null : _googleSignIn,
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: context.palette.border),
-                backgroundColor: surfaceCardColor(context),
-              ),
-              icon: const GoogleGIcon(),
-              label: Text(context.l10n.continueWithGoogle,
-                  style: const TextStyle(fontWeight: FontWeight.w500)),
+          if (GoogleAuthRepository.isConfigured) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(context.l10n.or,
+                      style: TextStyle(color: subtleTextColor(context))),
+                ),
+                const Expanded(child: Divider()),
+              ],
             ),
-          ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: _loading ? null : _googleSignIn,
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: context.palette.border),
+                  backgroundColor: surfaceCardColor(context),
+                ),
+                icon: const GoogleGIcon(),
+                label: Text(context.l10n.continueWithGoogle,
+                    style: const TextStyle(fontWeight: FontWeight.w500)),
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           Center(
             child: TextButton(
@@ -388,6 +459,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             width: double.infinity,
             height: 52,
             child: FilledButton(
+              key: const ValueKey('signup-create'),
               onPressed: _loading ? null : _finish,
               child: _loading
                   ? const SizedBox(
@@ -405,13 +477,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: TextButton.icon(
               onPressed: _loading
                   ? null
-                  : () {
-                      _pageController.previousPage(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                      );
-                      setState(() => _page--);
-                    },
+                  : () => setState(() {
+                        _error = null;
+                        _goToFirstStep();
+                      }),
               icon: const Icon(Icons.arrow_back, size: 16),
               label: Text(context.l10n.back),
             ),
@@ -425,13 +494,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required TextEditingController controller,
     required String label,
     required IconData icon,
+    Key? key,
     TextInputType keyboard = TextInputType.text,
     TextCapitalization capitalization = TextCapitalization.none,
+    String? autofill,
   }) {
     return TextField(
+      key: key,
       controller: controller,
       keyboardType: keyboard,
       textCapitalization: capitalization,
+      textInputAction: TextInputAction.next,
+      autofillHints: autofill == null ? null : [autofill],
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon),
@@ -466,26 +540,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (_loading) return;
+    final l10n = context.l10n;
     if (_emailCtrl.text.trim().isEmpty || _passwordCtrl.text.isEmpty) {
-      setState(() => _error = context.l10n.fillAllFields);
+      setState(() => _error = l10n.fillAllFields);
+      return;
+    }
+    if (!isValidEmail(_emailCtrl.text)) {
+      setState(() => _error = l10n.enterValidEmail);
       return;
     }
     setState(() {
       _loading = true;
       _error = null;
     });
-    final repo = ref.read(localAuthRepositoryProvider);
-    final profile = await repo.login(
-      email: _emailCtrl.text.trim(),
-      password: _passwordCtrl.text,
-    );
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (profile == null) {
-      setState(() => _error = context.l10n.incorrectCredentials);
+    FocusScope.of(context).unfocus();
+    final AuthResult<LoginError> result;
+    try {
+      result = await ref.read(localAuthRepositoryProvider).login(
+            email: _emailCtrl.text,
+            password: _passwordCtrl.text,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = l10n.authUnexpectedError;
+      });
       return;
     }
-    ref.read(currentUserProvider.notifier).state = profile;
+    if (!mounted) return;
+    if (!result.isSuccess) {
+      setState(() {
+        _loading = false;
+        _error = result.error == LoginError.googleAccount
+            ? l10n.googleNoPassword
+            : l10n.incorrectCredentials;
+      });
+      return;
+    }
+    await completeSignIn(ref, result.profile!);
+    if (!mounted) return;
     _goHome();
   }
 
@@ -503,7 +598,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         setState(() => _error = context.l10n.googleCancelled);
         return;
       }
-      ref.read(currentUserProvider.notifier).state = profile;
+      await completeSignIn(ref, profile);
+      if (!mounted) return;
       _goHome();
     } on GoogleSignInFailure catch (e) {
       if (!mounted) return;
@@ -520,9 +616,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _goHome() {
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-  }
+  void _goHome() => goHomeAfterSignIn(context);
 
   @override
   Widget build(BuildContext context) {
@@ -563,8 +657,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ?.copyWith(color: subtleTextColor(context))),
                     const SizedBox(height: 32),
                     TextField(
+                      key: const ValueKey('login-email'),
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
                       decoration: InputDecoration(
                         labelText: context.l10n.email,
                         prefixIcon: const Icon(Icons.email_outlined),
@@ -572,8 +669,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 14),
                     TextField(
+                      key: const ValueKey('login-password'),
                       controller: _passwordCtrl,
                       obscureText: _obscure,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
                       decoration: InputDecoration(
                         labelText: context.l10n.password,
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -617,6 +717,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton(
+                        key: const ValueKey('login-submit'),
                         onPressed: _loading ? null : _login,
                         child: _loading
                             ? const SizedBox(
@@ -629,36 +730,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     fontSize: 16, fontWeight: FontWeight.w600)),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        const Expanded(child: Divider()),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(context.l10n.or,
-                              style:
-                                  TextStyle(color: subtleTextColor(context))),
-                        ),
-                        const Expanded(child: Divider()),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: OutlinedButton.icon(
-                        onPressed: _loading ? null : _googleLogin,
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: context.palette.border),
-                          backgroundColor: surfaceCardColor(context),
-                        ),
-                        icon: const GoogleGIcon(),
-                        label: Text(context.l10n.continueWithGoogle,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w500)),
+                    if (GoogleAuthRepository.isConfigured) ...[
+                      const SizedBox(height: 28),
+                      Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(context.l10n.or,
+                                style:
+                                    TextStyle(color: subtleTextColor(context))),
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: OutlinedButton.icon(
+                          onPressed: _loading ? null : _googleLogin,
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: context.palette.border),
+                            backgroundColor: surfaceCardColor(context),
+                          ),
+                          icon: const GoogleGIcon(),
+                          label: Text(context.l10n.continueWithGoogle,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w500)),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     Center(
                       child: TextButton(
@@ -708,12 +810,10 @@ class BiometricSetupScreen extends ConsumerWidget {
         return;
       }
       if (!context.mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
+      goHomeAfterSignIn(context);
     }
 
-    Future<void> skip() async {
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-    }
+    Future<void> skip() async => goHomeAfterSignIn(context);
 
     return Scaffold(
       body: SafeArea(
@@ -770,6 +870,12 @@ class BiometricSetupScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Opens the signed-in app. Goes straight to the shell rather than back
+/// through start-up, which would lock the app again right after sign-in.
+void goHomeAfterSignIn(BuildContext context) {
+  Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
 }
 
 class GoogleGIcon extends StatelessWidget {

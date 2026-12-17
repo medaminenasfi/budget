@@ -33,7 +33,7 @@ void main() {
 
   group('formatAmount', () {
     test('formats TND in millimes', () {
-      expect(formatAmount(1234567, 'TND'), '1234.567 TND');
+      expect(formatAmount(1234567, 'TND'), '1,234.567 TND');
     });
 
     test('formats negative TND', () {
@@ -42,7 +42,7 @@ void main() {
 
     test('converts TND millis to foreign currency via rate', () {
       // 3_400_000 millis TND at 3.4 TND/EUR → 1000.00 €
-      expect(formatAmount(3400000, 'EUR', exchangeRate: 3.4), '1000.00 €');
+      expect(formatAmount(3400000, 'EUR', exchangeRate: 3.4), '1,000.00 €');
     });
   });
 

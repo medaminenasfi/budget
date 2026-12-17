@@ -13,7 +13,12 @@ import 'package:integration_test/integration_test.dart';
 import 'package:smart_budget_manager/data/demo/demo_data.dart';
 import 'package:smart_budget_manager/data/local/database.dart';
 import 'package:smart_budget_manager/data/repositories/budget_repository.dart';
+import 'package:smart_budget_manager/data/repositories/settings_repository.dart';
 import 'package:smart_budget_manager/presentation/screens/auth/auth_screens.dart';
+import 'package:smart_budget_manager/presentation/screens/auth/lock_screen.dart';
+import 'package:smart_budget_manager/presentation/screens/settings/exchange_rates_screen.dart';
+import 'package:smart_budget_manager/presentation/screens/settings/recurring_rules_screen.dart';
+import 'package:smart_budget_manager/presentation/shell/main_shell.dart';
 
 import '../test/support/test_app.dart';
 
@@ -25,6 +30,7 @@ void main() {
   testWidgets('screenshot tour', (tester) async {
     stubPlugins();
     final errors = <String>[];
+    final keyboardIssues = <String>[];
     final originalOnError = FlutterError.onError;
     FlutterError.onError = (details) {
       errors.add('${details.exceptionAsString().split('\n').first} '
@@ -45,6 +51,31 @@ void main() {
         if (errors.length > before) {
           // ignore: avoid_print
           print('QA layout error on $currentScreen: ${errors.last}');
+        }
+      }
+
+      // The system keyboard is not part of Flutter's screenshot, so measure
+      // it: it must open, and the focused field must stay above it.
+      Future<void> checkKeyboard(String name) async {
+        final view = tester.view;
+        var inset = 0.0;
+        for (var i = 0; i < 30 && inset == 0; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 100)));
+          await tester.pump();
+          inset = view.viewInsets.bottom / view.devicePixelRatio;
+        }
+        await settle(tester);
+        final height = view.physicalSize.height / view.devicePixelRatio;
+        final field = FocusManager.instance.primaryFocus?.rect;
+        // ignore: avoid_print
+        print('QA keyboard $name: inset=${inset.toStringAsFixed(0)} '
+            'field bottom=${field?.bottom.toStringAsFixed(0)} '
+            'visible to=${(height - inset).toStringAsFixed(0)}');
+        if (inset == 0) {
+          keyboardIssues.add('$name: soft keyboard did not open');
+        } else if (field == null || field.bottom > height - inset + 0.5) {
+          keyboardIssues.add('$name: focused field is under the keyboard');
         }
       }
 
@@ -111,9 +142,14 @@ void main() {
           binding.testTextInput.unregister();
           await tapFab('fab-expenses');
           await tester.tap(find.widgetWithText(TextField, 'Title'));
-          await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 1500)));
+          await checkKeyboard('${prefix}add_expense title');
           await shot('${prefix}add_expense_keyboard');
+          // The last field of the form, lowest on screen.
+          final fields = find.descendant(
+              of: find.byType(Dialog), matching: find.byType(TextField));
+          await tester.tap(fields.last);
+          await checkKeyboard('${prefix}add_expense last field');
+          await shot('${prefix}add_expense_keyboard_last');
           FocusManager.instance.primaryFocus?.unfocus();
           await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 800)));
@@ -177,13 +213,84 @@ void main() {
       await plans('Savings');
       await shot('empty_plans_savings');
 
-      // 5. Sign-in flow screens.
+      // 5. Sign-in flow screens, with the real soft keyboard.
       await tester.pumpWidget(const SizedBox());
       await pumpShell(tester, dbs, user, home: const OnboardingScreen());
       await shot('auth_onboarding');
+      binding.testTextInput.unregister();
+      await tester.tap(find.byKey(const ValueKey('signup-confirm')));
+      await checkKeyboard('sign-up confirm password');
+      await shot('auth_onboarding_keyboard');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 800)));
+      binding.testTextInput.register();
       await tester.pumpWidget(const SizedBox());
       await pumpShell(tester, dbs, user, home: const LoginScreen());
       await shot('auth_login');
+      // PIN goes to the mocked secure storage only.
+      await tester.runAsync(() => SettingsRepository(dbs.real).setPin('2468'));
+      await pumpShell(tester, dbs, user,
+          home: LockScreen(navigatorKey: GlobalKey<NavigatorState>()));
+      await shot('auth_lock');
+      await tester.pumpWidget(const SizedBox());
+
+      // 6. Settings sub-screens with demo data.
+      dbs = TestDatabases();
+      user = (await tester.runAsync(() async {
+        final u = await dbs.createUser();
+        await DemoDataService(dbs.demo).ensureSeeded(profileId: u.id);
+        return u;
+      }))!;
+      for (final (label, name, screen) in [
+        ('Recurring expenses', 'settings_recurring', RecurringRulesScreen),
+        ('Exchange rates', 'settings_exchange_rates', ExchangeRatesScreen),
+      ]) {
+        // A fresh shell for each sub-screen.
+        await tester.pumpWidget(const SizedBox());
+        await pumpShell(tester, dbs, user, demoMode: true);
+        await openTab(tester, 'Settings');
+        await tester.scrollUntilVisible(find.text(label), 200,
+            scrollable: find.byType(Scrollable).hitTestable().first);
+        // Centre the tile so the tap is not under the pinned header.
+        await tester.runAsync(() => Scrollable.ensureVisible(
+            tester.element(find.text(label)),
+            alignment: 0.5));
+        await settle(tester);
+        await tester.tap(find.text(label));
+        await settle(tester);
+        expect(find.byType(screen), findsOneWidget);
+        await shot(name);
+      }
+
+      // 7. French and Arabic (right-to-left), light mode, demo data.
+      for (final locale in ['fr', 'ar']) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpShell(tester, dbs, user, demoMode: true, locale: locale);
+        await shot('${locale}_home');
+        await scrollDown(2000);
+        await shot('${locale}_home_bottom');
+        for (final (icon, name) in [
+          (Icons.receipt_long_outlined, 'expenses'),
+          (Icons.flag_outlined, 'plans'),
+          (Icons.settings_outlined, 'settings'),
+        ]) {
+          await tester.tap(find.descendant(
+              of: find.byType(AppBottomNavigation),
+              matching: find.byIcon(icon)));
+          await settle(tester);
+          await shot('${locale}_$name');
+        }
+        await scrollDown(3000);
+        await shot('${locale}_settings_bottom');
+        await tester.pumpWidget(const SizedBox());
+        await pumpShell(tester, dbs, user,
+            home: const OnboardingScreen(), locale: locale);
+        await shot('${locale}_auth_onboarding');
+        await pumpShell(tester, dbs, user,
+            home: const LoginScreen(), locale: locale);
+        await shot('${locale}_auth_login');
+      }
       await tester.pumpWidget(const SizedBox());
     } catch (error, stack) {
       // ignore: avoid_print
@@ -194,7 +301,10 @@ void main() {
     }
     // ignore: avoid_print
     print('QA tour $sizeLabel: ${errors.length} layout error(s)');
+    // ignore: avoid_print
+    print('QA tour $sizeLabel: ${keyboardIssues.length} keyboard issue(s)');
     expect(errors, isEmpty, reason: errors.join('\n'));
+    expect(keyboardIssues, isEmpty, reason: keyboardIssues.join('\n'));
   });
 }
 

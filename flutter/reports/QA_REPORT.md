@@ -19,15 +19,17 @@ The audit found **11 defects**, 3 of them high severity: wrong monthly totals, a
 
 | Metric | Result |
 |---|---|
-| Screens / views tested on device | 11 views × 4 sizes, + dark, edge-case and empty variants (**37 screenshots per size, 148 total**) |
-| Automated tests executed (final run) | **89** = 73 host (unit + widget + journey) + 12 journeys on the emulator + 4 on-device screenshot tours |
-| Passed | **89** |
+| Screens / views tested on device | all main views + lock, Recurring, Exchange rates, French and Arabic (RTL) × 4 sizes (**58 screenshots per size, 232 total**) |
+| Automated tests executed (final run) | **121** = 88 host + 17 auth flows on the emulator + 12 journeys on the emulator + 4 on-device screenshot tours |
+| Passed | **121** |
 | Failed | **0** (failures found during the audit were bugs, all fixed — see §E) |
-| Blocked | **6 manual/device checks** could not be performed (see §G) |
+| Blocked | **3 checks** need real accounts or system UI (see §G) |
 | `flutter analyze` | **No issues found** |
 | Release assessment | **READY WITH MINOR ISSUES** (see §H) |
 
-> **Debt Tracker.** The Debt Tracker screen was removed earlier at the product owner's request, so its UI tests (add debt, record payment, payment history) are **N/A**. The repository logic is kept for existing data and is covered by a unit test. No demo debts are seeded because nothing would display them.
+> **Debt Tracker.** Removed entirely at the product owner's request: screen, repository code, strings and tests. Database schema v8 drops the `debts` table and its unused category (migration test included); restoring an old backup drops that category too. Debt items in the QA brief do not apply.
+>
+> **Currencies.** The app now offers only **TND, EUR and USD**. Entries saved earlier in another currency still display and stay editable; a saved display currency outside these three falls back to TND.
 
 ---
 
@@ -177,6 +179,23 @@ All tests use **isolated in-memory databases**. No real app database was opened,
 
 ---
 
+## D2. Second round (follow-up fixes)
+
+| ID | Severity | Area | Problem | Fix | Proof |
+|---|---|---|---|---|---|
+| AUTH-01 | **High** | Login / sign-up | After entering the password, the app went through start-up again and showed the **PIN lock right after login** | Sign-in goes straight to the signed-in app (`/home`) | Device + host test; fails on old code |
+| AUTH-02 | **High** | Sign-out / lock | Signing out (incl. "Forgot PIN? Sign out") **kept the old PIN**, so the next sign-in was locked by a PIN the user may not know | Sign-out clears PIN and biometric lock | Device + host test; fails on old code |
+| AUTH-03 | Medium | Passwords | Passwords stored as **unsalted SHA-256** | Salted PBKDF2-SHA256 (20,000 rounds) in a background isolate; old hashes still work and are upgraded at next login | Unit tests |
+| AUTH-04 | Medium | Start-up | Any start-up error left an **endless spinner**; a session for a deleted profile was never cleared | Falls back to sign-in; stale session cleared | Host + device tests |
+| AUTH-05 | Medium | Login | DB error left the Sign-in button stuck; Google-only accounts got "wrong password" | Errors caught; clear message for Google accounts | Tests |
+| AUTH-06 | Low | Sign-up | Email check was only "contains @"; no password confirmation; duplicate email found only at the last step | Real email format check, confirm-password field, duplicate checked on step 1 | Tests |
+| AUTH-07 | Low | Google | Android refused Google Sign-In unless a web client ID was set | Web needs the ID (button hidden without it); Android/iOS use their registered OAuth client | Code review (needs a real Google account) |
+| R-01 | Low | Amounts | No thousands separators | "2,040.516 TND" everywhere on screen (inputs and CSV stay plain) | Unit tests + screenshots |
+| R-02 | Low | Tablet | Phone layout stretched full width | From 700 px the app is a centred 600 px column (pages, dialogs, sheets) | 768×1024 screenshots |
+| R-03 | Low | FAB | Floating button covered list content while scrolling | Button slides away on scroll down, returns on scroll up | Screenshots |
+| R-04 | — | Keyboard | Not checked before | Tour measures the real keyboard on the emulator: the focused field stayed above it in every case, 0 issues at 4 sizes. Note: on this emulator the add-expense dialog only raised a short keyboard strip; the sign-up form raised a full keyboard (up to 320 px) | Device tour |
+| R-08/09 | — | Coverage | Arabic, French, Recurring, Exchange rates, lock screen not in tour | Added to the tour at all 4 sizes | 232 screenshots |
+
 ## E. Bug report
 
 All bugs below are **fixed** and **re-tested (Pass)**. "Regression proven" means the new test was run against the original code, failed, and then passed with the fix.
@@ -299,38 +318,23 @@ Screenshots are taken with an isolated test account ("Lina Haddad", fictional), 
 
 ## G. Remaining issues, limitations and blocked tests
 
-**Open issues (not fixed)**
+**Open issues:** none. R-01 to R-03 were fixed in the second round (§D2).
 
-| ID | Severity | Issue | Recommendation |
-|---|---|---|---|
-| R-01 | Low | Amounts have no thousands separators ("2040.516 TND", "987654322.000 TND"), so large values are hard to read | Use `NumberFormat` grouping (e.g. "2 040,516 TND"). It's a deliberate format change: the existing `formatAmount` tests assert the current format and should be updated with it |
-| R-02 | Low | Tablet (768 px+) shows the phone layout stretched to full width | Cap content width (~600 px) or use a two-column layout and navigation rail on wide screens |
-| R-03 | Low | The FAB floats over list content while scrolling (e.g. the last donut legend row, row amounts) | Standard Material behaviour; optionally hide the FAB on scroll down |
+**Still not performed**
 
-**Blocked or not performed**
-
-| ID | Check | Reason |
-|---|---|---|
-| R-04 | Soft keyboard covering inputs | Emulator has a hardware keyboard enabled, so the IME never showed (`add_expense_keyboard.png` shows the focused field without a keyboard). Needs a physical phone or an AVD with `hw.keyboard=no` |
-| R-05 | Real sign-up / login / PIN / biometric / Google sign-in flows end-to-end | Only rendered (onboarding, login). Biometric and Google need real accounts/hardware. Lock logic is unit-tested in the existing suite |
-| R-06 | Backup / restore / CSV-PDF export through the share sheet and file picker | System pickers can't be driven from Flutter tests. The repositories are unit-tested (6 tests) |
-| R-07 | OS budget notifications | Not verified on device (notification permission flow). Threshold logic is unit-tested |
-| R-08 | Arabic (RTL) and French full visual pass | Not included in the tour. The Arabic label renders correctly on device; RTL layout not screenshot-checked |
-| R-09 | Recurring expenses, Exchange rates, Lock screen, Biometric setup screens and the trip/goal/contribution dialogs | Not in the screenshot tour; covered only by code review and the existing widget tests |
-
-Also: demo mode was verified through the UI toggle and unit tests. A cold restart of the real app *while in demo mode* (startup path in `main.dart`) was not run on the device.
-
----
+| Check | Reason |
+|---|---|
+| Real Google Sign-In | Needs a Google account and the app's OAuth client registered in Google Cloud |
+| Real fingerprint / face unlock | Would require enrolling a fingerprint and a screen lock on the emulator; the flow is covered with the plugin mocked |
+| Backup/export share sheet, file picker, OS notifications | System UI outside the app; the underlying code is unit-tested |
 
 ## H. Final release assessment
 
-### **READY WITH MINOR ISSUES**
+### **READY** (pending the 3 checks above on a real phone)
 
 **Why it's releasable:**
 - All three high-severity defects affected money totals or core flows, and all are fixed with regression tests proven against the old code.
-- The full suite (73 host + 12 on-device journeys + 4 on-device visual tours) passes, and `flutter analyze` is clean.
+- The full suite (88 host + 17 auth flows and 12 journeys on the emulator + 4 on-device visual tours) passes, and `flutter analyze` is clean.
 - No layout errors on any screen, size or theme, including extreme amounts and empty data.
 
-**Why "minor issues":**
-- Three cosmetic items remain (R-01 to R-03).
-- Six checks need a physical device or manual testing before a store release (R-04 to R-09). The most important are the soft-keyboard check, a full sign-up/lock flow, and a backup → restore round trip on a real phone.
+**Before a store release:** run real Google Sign-In, real fingerprint unlock and a backup → restore round trip on a physical phone.

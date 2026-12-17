@@ -231,7 +231,6 @@ class DemoDataService {
       await database.delete(database.budgets).go();
       await database.delete(database.recurringRules).go();
       await database.delete(database.exchangeRates).go();
-      await database.delete(database.debts).go();
       await database.delete(database.appSettings).go();
       await database.delete(database.userProfiles).go();
     });

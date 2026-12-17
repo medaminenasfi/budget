@@ -79,21 +79,6 @@ class ExchangeRates extends Table {
   DateTimeColumn get updatedAt => dateTime()();
 }
 
-class Debts extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get personName => text()();
-  TextColumn get direction => text()();
-  IntColumn get amountMinor => integer()();
-  IntColumn get originalAmountMinor => integer().nullable()();
-  TextColumn get currency => text().withDefault(const Constant('TND'))();
-  IntColumn get convertedAmountMinor => integer()();
-  RealColumn get exchangeRate => real().withDefault(const Constant(1.0))();
-  DateTimeColumn get dateCreated => dateTime()();
-  DateTimeColumn get dueDate => dateTime().nullable()();
-  BoolColumn get settled => boolean().withDefault(const Constant(false))();
-  TextColumn get notes => text().nullable()();
-}
-
 class RecurringRules extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text()();
@@ -139,7 +124,6 @@ class AppSettings extends Table {
     Trips,
     BudgetTransactions,
     ExchangeRates,
-    Debts,
     RecurringRules,
     UserProfiles,
     AppSettings,
@@ -160,7 +144,7 @@ class AppDatabase extends _$AppDatabase {
   final bool isDemo;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -176,7 +160,6 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(exchangeRates);
-            await m.createTable(debts);
           }
           if (from < 4) {
             await m.createTable(recurringRules);
@@ -196,17 +179,24 @@ class AppDatabase extends _$AppDatabase {
             if (from >= 4) {
               await m.addColumn(recurringRules, recurringRules.savingsGoalId);
             }
-            if (from >= 3) {
-              await m.addColumn(debts, debts.originalAmountMinor);
-            }
             await m.createTable(contributions);
             await _migrateToV7Data();
+          }
+          if (from < 8) {
+            // The Debt Tracker was removed: drop its table and category.
+            await customStatement('DROP TABLE IF EXISTS debts');
+            await customStatement(
+              "DELETE FROM categories WHERE type = 'debt' "
+              'AND id NOT IN (SELECT category_id FROM transactions) '
+              'AND id NOT IN (SELECT category_id FROM budgets) '
+              'AND id NOT IN (SELECT category_id FROM recurring_rules)',
+            );
           }
         },
       );
 
   /// v7 data moves: recurring occurrence keys leave `notes` for the new
-  /// `recurring_rule_id` column, debts remember their original amount, and
+  /// `recurring_rule_id` column, and
   /// existing goal funding becomes one contribution in the saving log.
   Future<void> _migrateToV7Data() async {
     await customStatement(
@@ -215,10 +205,6 @@ class AppDatabase extends _$AppDatabase {
       "instr(substr(notes, 16), ':') - 1) AS INTEGER), "
       "notes = NULL "
       "WHERE notes LIKE 'recurring-rule:%'",
-    );
-    await customStatement(
-      'UPDATE debts SET original_amount_minor = amount_minor '
-      'WHERE original_amount_minor IS NULL',
     );
     final funded = await customSelect(
       "SELECT id, notes, currency, exchange_rate, date FROM transactions "
@@ -249,7 +235,6 @@ class AppDatabase extends _$AppDatabase {
       ('special', 'Special Purchases', 'shopping_bag', 0xFF5B8E7D),
       ('travel', 'Travel', 'flight_takeoff', 0xFF3D6D9C),
       ('savings', 'Savings', 'savings', 0xFFB38B59),
-      ('debt', 'Debt Tracker', 'account_balance', 0xFF9B5DE5),
     ];
     for (final definition in definitions) {
       final exists = await (select(categories)

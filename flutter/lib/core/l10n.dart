@@ -21,8 +21,6 @@ String categoryLabel(AppLocalizations l10n, String type) {
       return l10n.travel;
     case 'savings':
       return l10n.savings;
-    case 'debt':
-      return l10n.debtTracker;
     default:
       return type;
   }

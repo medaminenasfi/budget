@@ -27,51 +27,57 @@ class TravelScreen extends ConsumerWidget {
           context: context,
           builder: (_) => const AddTripDialog(),
         );
-    return Scaffold(
-      appBar: embedded ? null : AppBar(title: Text(l10n.travel)),
-      body: trips.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (list) => list.isEmpty
-            ? EmptyMessage(
-                l10n.noTripsHint,
-                icon: Icons.flight_takeoff_rounded,
-              )
-            : ListView.separated(
-                padding: AppSpacing.pagePadding,
-                itemCount: list.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (context, index) {
-                  final progress = list[index];
-                  final trip = progress.trip;
-                  return Dismissible(
-                    key: ValueKey(trip.id),
-                    direction: DismissDirection.endToStart,
-                    background: deleteBackground(),
-                    confirmDismiss: (_) => _confirmDelete(context, trip),
-                    onDismissed: (_) async {
-                      final expenses = await ref
-                          .read(budgetRepositoryProvider)
-                          .travelExpenses(trip.id);
-                      await ref.read(budgetRepositoryProvider).deleteTrip(trip);
-                      for (final expense in expenses) {
-                        await deleteReceipt(expense.receiptPhotoPath);
-                      }
-                      invalidateMoneyProviders(ref);
-                    },
-                    child: _TripCard(progress: progress, currency: currency),
-                  );
-                },
-              ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-travel',
-        tooltip: l10n.addTrip,
-        onPressed: addTrip,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(l10n.addTrip),
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: embedded ? null : AppBar(title: Text(l10n.travel)),
+        body: trips.when(
+          skipLoadingOnReload: true,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => LoadError(error),
+          data: (list) => list.isEmpty
+              ? EmptyMessage(
+                  l10n.noTripsHint,
+                  icon: Icons.flight_takeoff_rounded,
+                )
+              : ListView.separated(
+                  padding: AppSpacing.pagePadding,
+                  itemCount: list.length,
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final progress = list[index];
+                    final trip = progress.trip;
+                    return Dismissible(
+                      key: ValueKey(trip.id),
+                      direction: DismissDirection.endToStart,
+                      background: deleteBackground(),
+                      confirmDismiss: (_) => _confirmDelete(context, trip),
+                      onDismissed: (_) async {
+                        final expenses = await ref
+                            .read(budgetRepositoryProvider)
+                            .travelExpenses(trip.id);
+                        await ref
+                            .read(budgetRepositoryProvider)
+                            .deleteTrip(trip);
+                        for (final expense in expenses) {
+                          await deleteReceipt(expense.receiptPhotoPath);
+                        }
+                        invalidateMoneyProviders(ref);
+                      },
+                      child: _TripCard(progress: progress, currency: currency),
+                    );
+                  },
+                ),
+        ),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton.extended(
+            heroTag: 'fab-travel',
+            tooltip: l10n.addTrip,
+            onPressed: addTrip,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.addTrip),
+          ),
+        ),
       ),
     );
   }
@@ -385,142 +391,147 @@ class TripDetailsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final budget = ref.watch(tripBudgetProvider(trip.budgetId));
     final expenses = ref.watch(travelExpensesProvider(trip.id));
-    return Scaffold(
-      appBar: AppBar(title: Text(trip.destination)),
-      body: budget.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (tripBudget) => expenses.when(
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: AppBar(title: Text(trip.destination)),
+        body: budget.when(
           skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
-          data: (items) {
-            final query =
-                ref.watch(travelSearchProvider(trip.id)).toLowerCase();
-            final visible = items
-                .where((item) =>
-                    query.isEmpty ||
-                    item.title.toLowerCase().contains(query) ||
-                    subcategoryLabel(l10n, item.subcategory)
-                        .toLowerCase()
-                        .contains(query))
-                .toList();
-            final spent = items.fold(
-                0, (total, item) => total + item.convertedAmountMinor);
-            return ListView(
-              padding: AppSpacing.pagePadding,
-              children: [
-                SummaryMetricsCard(
-                  summary: CategorySummary(
-                    category: const Category(
-                      id: 0,
-                      type: 'travel',
-                      name: '',
-                      icon: 'flight_takeoff',
-                      colorValue: 0,
+          data: (tripBudget) => expenses.when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => LoadError(error),
+            data: (items) {
+              final query =
+                  ref.watch(travelSearchProvider(trip.id)).toLowerCase();
+              final visible = items
+                  .where((item) =>
+                      query.isEmpty ||
+                      item.title.toLowerCase().contains(query) ||
+                      subcategoryLabel(l10n, item.subcategory)
+                          .toLowerCase()
+                          .contains(query))
+                  .toList();
+              final spent = items.fold(
+                  0, (total, item) => total + item.convertedAmountMinor);
+              return ListView(
+                padding: AppSpacing.pagePadding,
+                children: [
+                  SummaryMetricsCard(
+                    summary: CategorySummary(
+                      category: const Category(
+                        id: 0,
+                        type: 'travel',
+                        name: '',
+                        icon: 'flight_takeoff',
+                        colorValue: 0,
+                      ),
+                      budgetMinor: tripBudget.amountMinor,
+                      spentMinor: spent,
                     ),
-                    budgetMinor: tripBudget.amountMinor,
-                    spentMinor: spent,
                   ),
-                ),
-                if (items.isNotEmpty) ...[
+                  if (items.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    SpendingPieChart(items: items),
+                  ],
                   const SizedBox(height: AppSpacing.md),
-                  SpendingPieChart(items: items),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                AppSearchField(
-                  hint: l10n.searchTravel,
-                  onChanged: (value) => ref
-                      .read(travelSearchProvider(trip.id).notifier)
-                      .state = value,
-                ),
-                SectionHeader(l10n.transactions),
-                if (visible.isEmpty)
-                  EmptyMessage(l10n.noTripExpenses,
-                      icon: Icons.luggage_outlined)
-                else
-                  ...visible.map(
-                    (item) => Dismissible(
-                      key: ValueKey(item.id),
-                      direction: DismissDirection.endToStart,
-                      background: deleteBackground(),
-                      onDismissed: (_) async {
-                        await ref
-                            .read(budgetRepositoryProvider)
-                            .deleteTravelExpense(item.id);
-                        await deleteReceipt(item.receiptPhotoPath);
-                        ref.invalidate(travelExpensesProvider(trip.id));
-                        invalidateMoneyProviders(ref);
-                      },
-                      child: AppCard(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-                        onTap: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => AddTravelExpenseDialog(
-                            trip: trip,
-                            initial: item,
+                  AppSearchField(
+                    hint: l10n.searchTravel,
+                    onChanged: (value) => ref
+                        .read(travelSearchProvider(trip.id).notifier)
+                        .state = value,
+                  ),
+                  SectionHeader(l10n.transactions),
+                  if (visible.isEmpty)
+                    EmptyMessage(l10n.noTripExpenses,
+                        icon: Icons.luggage_outlined)
+                  else
+                    ...visible.map(
+                      (item) => Dismissible(
+                        key: ValueKey(item.id),
+                        direction: DismissDirection.endToStart,
+                        background: deleteBackground(),
+                        onDismissed: (_) async {
+                          await ref
+                              .read(budgetRepositoryProvider)
+                              .deleteTravelExpense(item.id);
+                          await deleteReceipt(item.receiptPhotoPath);
+                          ref.invalidate(travelExpensesProvider(trip.id));
+                          invalidateMoneyProviders(ref);
+                        },
+                        child: AppCard(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm),
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => AddTravelExpenseDialog(
+                              trip: trip,
+                              initial: item,
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            CategoryIcon(
-                              icon: subcategoryIcon(item.subcategory),
-                              color: subcategoryColor(item.subcategory),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(item.title,
-                                      style: context.text.titleSmall,
+                          child: Row(
+                            children: [
+                              CategoryIcon(
+                                icon: subcategoryIcon(item.subcategory),
+                                color: subcategoryColor(item.subcategory),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(item.title,
+                                        style: context.text.titleSmall,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${subcategoryLabel(l10n, item.subcategory)} · ${shortDate(item.date)}',
+                                      style: context.text.bodySmall,
                                       maxLines: 1,
-                                      overflow: TextOverflow.ellipsis),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${subcategoryLabel(l10n, item.subcategory)} · ${shortDate(item.date)}',
-                                    style: context.text.bodySmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (item.receiptPhotoPath != null)
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: l10n.viewReceipt,
-                                onPressed: () => showReceipt(
-                                    context, item.receiptPhotoPath!),
-                                icon: Icon(Icons.receipt_long_rounded,
-                                    size: 18, color: context.colors.primary),
+                              if (item.receiptPhotoPath != null)
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: l10n.viewReceipt,
+                                  onPressed: () => showReceipt(
+                                      context, item.receiptPhotoPath!),
+                                  icon: Icon(Icons.receipt_long_rounded,
+                                      size: 18, color: context.colors.primary),
+                                ),
+                              TransactionAmount(
+                                amountMinor: item.amountMinor,
+                                currency: item.currency,
+                                convertedMinor: item.convertedAmountMinor,
                               ),
-                            TransactionAmount(
-                              amountMinor: item.amountMinor,
-                              currency: item.currency,
-                              convertedMinor: item.convertedAmountMinor,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab-trip-details',
-        tooltip: l10n.addTravelExpense,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => AddTravelExpenseDialog(trip: trip),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton(
+            heroTag: 'fab-trip-details',
+            tooltip: l10n.addTravelExpense,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => AddTravelExpenseDialog(trip: trip),
+            ),
+            child: const Icon(Icons.add),
+          ),
         ),
-        child: const Icon(Icons.add),
       ),
     );
   }

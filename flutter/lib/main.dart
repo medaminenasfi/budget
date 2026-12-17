@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/l10n.dart';
-import 'core/theme/app_theme.dart';
 import 'logic/budget_providers.dart';
 import 'presentation/screens/auth/auth_screens.dart';
 import 'presentation/screens/auth/lock_screen.dart';
 import 'presentation/shell/main_shell.dart';
+import 'presentation/widgets/ui_kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,8 +58,9 @@ class _SmartBudgetAppState extends ConsumerState<SmartBudgetApp> {
       themeMode: themeMode,
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
-      builder: (context, child) =>
-          AppLockGate(navigatorKey: _navigatorKey, child: child!),
+      builder: (context, child) => ResponsiveFrame(
+        child: AppLockGate(navigatorKey: _navigatorKey, child: child!),
+      ),
       initialRoute: '/',
       routes: {
         '/': (context) => const _AppStartup(),
@@ -82,6 +83,20 @@ class _AppStartupState extends ConsumerState<_AppStartup> {
   late final Future<Widget> _start = _resolveStartScreen();
 
   Future<Widget> _resolveStartScreen() async {
+    try {
+      return await _restoreSession();
+    } catch (error, stack) {
+      // Never leave the user on an endless spinner: fall back to sign-in.
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'app startup',
+      ));
+      return const LoginScreen();
+    }
+  }
+
+  Future<Widget> _restoreSession() async {
     final settingsRepo = ref.read(settingsRepositoryProvider);
     if (ref.read(demoModeProvider)) {
       await ref
@@ -100,6 +115,10 @@ class _AppStartupState extends ConsumerState<_AppStartup> {
       return const MainShell();
     }
 
+    // A session whose profile no longer exists is stale.
+    if (await settingsRepo.getSessionUserId() != null) {
+      await settingsRepo.clearSession();
+    }
     if (await settingsRepo.isOnboardingDone()) return const LoginScreen();
     return const OnboardingScreen();
   }

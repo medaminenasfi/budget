@@ -30,12 +30,6 @@ void main() {
       subcategory: 'Groceries',
       currency: 'TND',
     );
-    await repo.addDebt(
-      personName: 'Sami',
-      direction: 'i_owe',
-      amountMinor: 150000,
-      currency: 'TND',
-    );
   }
 
   group('backup', () {
@@ -56,7 +50,6 @@ void main() {
       expect(expenses.single.title, 'Groceries "big", run');
       expect(expenses.single.amountMinor, 42500);
       expect(await otherRepo.monthlyBudget(DateTime(2026, 6)), 500000);
-      expect((await otherRepo.debts()).single.personName, 'Sami');
     });
 
     test('restore replaces existing data instead of duplicating it', () async {
@@ -65,7 +58,6 @@ void main() {
       await BackupRepository(db).restoreJson(json);
       await BackupRepository(db).restoreJson(json);
       expect(await repo.monthlyExpenses(DateTime(2026, 6)), hasLength(1));
-      expect(await repo.debts(), hasLength(1));
     });
 
     test('a bad file is rejected and leaves data untouched', () async {
@@ -101,18 +93,15 @@ void main() {
       expect(text, contains('Date,Category,Title'));
       expect(text, contains('"Groceries ""big"", run"'));
       expect(text, contains('42.500'));
-      expect(text, isNot(contains('Sami')));
     });
 
-    test('period filter excludes other months; debts never appear', () async {
+    test('period filter excludes other months', () async {
       await seed();
       final reports = ReportRepository(db);
       final june = ReportScope(from: DateTime(2026, 6), to: DateTime(2026, 7));
       expect(await reports.transactionRows(june), hasLength(1));
       final july = ReportScope(from: DateTime(2026, 7), to: DateTime(2026, 8));
       expect(await reports.transactionRows(july), isEmpty);
-      final file = await reports.build(const ReportScope(), ReportFormat.csv);
-      expect(utf8.decode(file.bytes.sublist(3)), isNot(contains('Sami')));
     });
 
     test('PDF is generated', () async {

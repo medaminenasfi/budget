@@ -115,7 +115,6 @@ class BudgetRepository {
     final summaries = <CategorySummary>[];
 
     for (final category in allCategories) {
-      if (category.type == 'debt') continue; // shown as the debt badge
       if (category.type == 'special' || category.type == 'savings') {
         final items = await (database.select(database.budgetTransactions)
               ..where((t) => t.categoryId.equals(category.id)))
@@ -853,103 +852,6 @@ class BudgetRepository {
         .write(const RecurringRulesCompanion(active: Value(false)));
     await (database.delete(database.budgetTransactions)
           ..where((item) => item.id.equals(id)))
-        .go();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Debts
-  // ---------------------------------------------------------------------------
-
-  Future<List<Debt>> debts({bool settled = false}) {
-    return (database.select(database.debts)
-          ..where((debt) => debt.settled.equals(settled))
-          ..orderBy([(debt) => OrderingTerm.desc(debt.dateCreated)]))
-        .get();
-  }
-
-  Future<void> addDebt({
-    required String personName,
-    required String direction,
-    required int amountMinor,
-    required String currency,
-    DateTime? dueDate,
-    String? notes,
-  }) async {
-    final rate = await exchangeRate(currency);
-    await database.into(database.debts).insert(
-          DebtsCompanion.insert(
-            personName: personName,
-            direction: direction,
-            amountMinor: amountMinor,
-            originalAmountMinor: Value(amountMinor),
-            currency: Value(currency),
-            convertedAmountMinor: convertToTndMinor(
-              amountMinor,
-              currency,
-              rate,
-            ),
-            exchangeRate: Value(rate),
-            dateCreated: DateTime.now(),
-            dueDate: Value(dueDate),
-            notes: Value(notes),
-          ),
-        );
-  }
-
-  /// Records a payment. When [recordAsExpenseTitle] is given and the debt is
-  /// one I owe, the payment is also added to Monthly Expenses so it counts
-  /// against this month's budget (spec §7).
-  Future<void> payDebt({
-    required Debt debt,
-    required int payMinor,
-    String? recordAsExpenseTitle,
-  }) async {
-    final paid = payMinor.clamp(0, debt.amountMinor).toInt();
-    final remaining = debt.amountMinor - paid;
-    if (remaining <= 0) {
-      await (database.update(database.debts)
-            ..where((d) => d.id.equals(debt.id)))
-          .write(const DebtsCompanion(
-        amountMinor: Value(0),
-        convertedAmountMinor: Value(0),
-        settled: Value(true),
-      ));
-    } else {
-      final rate = await exchangeRate(debt.currency);
-      await (database.update(database.debts)
-            ..where((d) => d.id.equals(debt.id)))
-          .write(
-        DebtsCompanion(
-          amountMinor: Value(remaining),
-          convertedAmountMinor: Value(
-            convertToTndMinor(remaining, debt.currency, rate),
-          ),
-        ),
-      );
-    }
-    if (recordAsExpenseTitle != null && debt.direction == 'i_owe' && paid > 0) {
-      await addMonthlyExpense(
-        title: recordAsExpenseTitle,
-        subcategory: 'Other',
-        amountMinor: paid,
-        currency: debt.currency,
-        date: DateTime.now(),
-      );
-    }
-  }
-
-  Future<void> settleDebt(int id) async {
-    await (database.update(database.debts)..where((debt) => debt.id.equals(id)))
-        .write(const DebtsCompanion(
-      amountMinor: Value(0),
-      convertedAmountMinor: Value(0),
-      settled: Value(true),
-    ));
-  }
-
-  Future<void> deleteDebt(int id) {
-    return (database.delete(database.debts)
-          ..where((debt) => debt.id.equals(id)))
         .go();
   }
 

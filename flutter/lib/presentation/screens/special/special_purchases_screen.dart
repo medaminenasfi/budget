@@ -21,108 +21,113 @@ class SpecialPurchasesScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final summary = ref.watch(specialSummaryProvider);
     final items = ref.watch(specialPurchasesProvider);
-    return Scaffold(
-      appBar: embedded ? null : AppBar(title: Text(l10n.specialPurchases)),
-      body: summary.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (purchaseSummary) => items.when(
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: embedded ? null : AppBar(title: Text(l10n.specialPurchases)),
+        body: summary.when(
           skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
-          data: (list) {
-            final query = ref.watch(specialSearchProvider).toLowerCase();
-            final visible = list
-                .where((item) =>
-                    query.isEmpty || item.title.toLowerCase().contains(query))
-                .toList();
-            return ListView(
-              padding: AppSpacing.pagePadding,
-              children: [
-                SummaryMetricsCard(
-                  summary: purchaseSummary,
-                  budgetLabel: l10n.target,
-                  spentLabel: l10n.funded,
-                  isGoal: true,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(l10n.specialIntro, style: context.text.bodySmall),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppSearchField(
-                  hint: l10n.searchPurchases,
-                  initialValue: ref.read(specialSearchProvider),
-                  onChanged: (value) =>
-                      ref.read(specialSearchProvider.notifier).state = value,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (visible.isEmpty)
-                  EmptyMessage(
-                    l10n.noSpecialPurchases,
-                    icon: Icons.shopping_bag_outlined,
-                  )
-                else
-                  ...visible.map(
-                    (item) => Dismissible(
-                      key: ValueKey(item.id),
-                      direction: DismissDirection.endToStart,
-                      background: deleteBackground(),
-                      onDismissed: (_) async {
-                        await ref
-                            .read(budgetRepositoryProvider)
-                            .deleteSpecialPurchase(item.id);
-                        await deleteReceipt(item.receiptPhotoPath);
-                        invalidateMoneyProviders(ref);
-                      },
-                      child: FundingItemCard(
-                        item: item,
-                        onPurchasedChanged: (purchased) async {
+          data: (purchaseSummary) => items.when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => LoadError(error),
+            data: (list) {
+              final query = ref.watch(specialSearchProvider).toLowerCase();
+              final visible = list
+                  .where((item) =>
+                      query.isEmpty || item.title.toLowerCase().contains(query))
+                  .toList();
+              return ListView(
+                padding: AppSpacing.pagePadding,
+                children: [
+                  SummaryMetricsCard(
+                    summary: purchaseSummary,
+                    budgetLabel: l10n.target,
+                    spentLabel: l10n.funded,
+                    isGoal: true,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child:
+                        Text(l10n.specialIntro, style: context.text.bodySmall),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppSearchField(
+                    hint: l10n.searchPurchases,
+                    initialValue: ref.read(specialSearchProvider),
+                    onChanged: (value) =>
+                        ref.read(specialSearchProvider.notifier).state = value,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (visible.isEmpty)
+                    EmptyMessage(
+                      l10n.noSpecialPurchases,
+                      icon: Icons.shopping_bag_outlined,
+                    )
+                  else
+                    ...visible.map(
+                      (item) => Dismissible(
+                        key: ValueKey(item.id),
+                        direction: DismissDirection.endToStart,
+                        background: deleteBackground(),
+                        onDismissed: (_) async {
                           await ref
                               .read(budgetRepositoryProvider)
-                              .setPurchased(item, purchased);
+                              .deleteSpecialPurchase(item.id);
+                          await deleteReceipt(item.receiptPhotoPath);
                           invalidateMoneyProviders(ref);
                         },
-                        onAddMoney: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => ContributeDialog(
-                            item: item,
-                            onSave: (amount) async {
-                              await ref
-                                  .read(budgetRepositoryProvider)
-                                  .contributeToSpecialPurchase(
-                                    item: item,
-                                    addMinor: amount,
-                                  );
-                              ref.invalidate(contributionsProvider(item.id));
-                              invalidateMoneyProviders(ref);
-                            },
+                        child: FundingItemCard(
+                          item: item,
+                          onPurchasedChanged: (purchased) async {
+                            await ref
+                                .read(budgetRepositoryProvider)
+                                .setPurchased(item, purchased);
+                            invalidateMoneyProviders(ref);
+                          },
+                          onAddMoney: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => ContributeDialog(
+                              item: item,
+                              onSave: (amount) async {
+                                await ref
+                                    .read(budgetRepositoryProvider)
+                                    .contributeToSpecialPurchase(
+                                      item: item,
+                                      addMinor: amount,
+                                    );
+                                ref.invalidate(contributionsProvider(item.id));
+                                invalidateMoneyProviders(ref);
+                              },
+                            ),
                           ),
-                        ),
-                        onEdit: () => showDialog<void>(
-                          context: context,
-                          builder: (_) =>
-                              AddSpecialPurchaseDialog(initial: item),
+                          onEdit: () => showDialog<void>(
+                            context: context,
+                            builder: (_) =>
+                                AddSpecialPurchaseDialog(initial: item),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-purchases',
-        tooltip: l10n.addSpecialPurchase,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const AddSpecialPurchaseDialog(),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton.extended(
+            heroTag: 'fab-purchases',
+            tooltip: l10n.addSpecialPurchase,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AddSpecialPurchaseDialog(),
+            ),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.addPurchase),
+          ),
         ),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(l10n.addPurchase),
       ),
     );
   }

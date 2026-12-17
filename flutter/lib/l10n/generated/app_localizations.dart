@@ -382,12 +382,6 @@ abstract class AppLocalizations {
   /// **'Savings'**
   String get savings;
 
-  /// No description provided for @debtTracker.
-  ///
-  /// In en, this message translates to:
-  /// **'Debt Tracker'**
-  String get debtTracker;
-
   /// No description provided for @subFoodDining.
   ///
   /// In en, this message translates to:
@@ -526,18 +520,6 @@ abstract class AppLocalizations {
   /// **'Trip: {name}'**
   String tripNamed(String name);
 
-  /// Debt badge on Home
-  ///
-  /// In en, this message translates to:
-  /// **'You owe {owe} · Owed {owed}'**
-  String youOweOwed(String owe, String owed);
-
-  /// No description provided for @netPosition.
-  ///
-  /// In en, this message translates to:
-  /// **'Net: {amount}'**
-  String netPosition(String amount);
-
   /// No description provided for @spentAmount.
   ///
   /// In en, this message translates to:
@@ -573,12 +555,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add a goal to start'**
   String get addGoalToStart;
-
-  /// No description provided for @noActiveDebts.
-  ///
-  /// In en, this message translates to:
-  /// **'No active debts'**
-  String get noActiveDebts;
 
   /// No description provided for @quickAdd.
   ///
@@ -934,71 +910,11 @@ abstract class AppLocalizations {
   /// **'Auto-save'**
   String get autoSave;
 
-  /// No description provided for @noActiveDebtsLong.
-  ///
-  /// In en, this message translates to:
-  /// **'No active debts. Add who you owe or who owes you.'**
-  String get noActiveDebtsLong;
-
-  /// No description provided for @iOwe.
-  ///
-  /// In en, this message translates to:
-  /// **'I owe'**
-  String get iOwe;
-
-  /// No description provided for @owedToMe.
-  ///
-  /// In en, this message translates to:
-  /// **'Owed to me'**
-  String get owedToMe;
-
-  /// No description provided for @net.
-  ///
-  /// In en, this message translates to:
-  /// **'Net'**
-  String get net;
-
-  /// No description provided for @dueOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Due {date}'**
-  String dueOn(String date);
-
-  /// No description provided for @originalAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Originally {amount}'**
-  String originalAmount(String amount);
-
   /// No description provided for @settled.
   ///
   /// In en, this message translates to:
   /// **'Settled'**
   String get settled;
-
-  /// No description provided for @settledHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Settled history'**
-  String get settledHistory;
-
-  /// No description provided for @noSettledDebts.
-  ///
-  /// In en, this message translates to:
-  /// **'No settled debts yet.'**
-  String get noSettledDebts;
-
-  /// No description provided for @addDebt.
-  ///
-  /// In en, this message translates to:
-  /// **'Add debt'**
-  String get addDebt;
-
-  /// No description provided for @person.
-  ///
-  /// In en, this message translates to:
-  /// **'Person'**
-  String get person;
 
   /// No description provided for @dueDate.
   ///
@@ -1006,47 +922,11 @@ abstract class AppLocalizations {
   /// **'Due date'**
   String get dueDate;
 
-  /// No description provided for @payPerson.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay {name}'**
-  String payPerson(String name);
-
-  /// No description provided for @receiveFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment from {name}'**
-  String receiveFrom(String name);
-
   /// No description provided for @payment.
   ///
   /// In en, this message translates to:
   /// **'Payment ({currency})'**
   String payment(String currency);
-
-  /// No description provided for @settleAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Settle all'**
-  String get settleAll;
-
-  /// No description provided for @pay.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay'**
-  String get pay;
-
-  /// No description provided for @recordAsExpense.
-  ///
-  /// In en, this message translates to:
-  /// **'Also add to Monthly Expenses'**
-  String get recordAsExpense;
-
-  /// No description provided for @debtPaymentTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Debt payment: {name}'**
-  String debtPaymentTitle(String name);
 
   /// No description provided for @exchangeRates.
   ///
@@ -1837,7 +1717,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'All current expenses, trips, goals, debts and recurring rules will be replaced by the backup. This cannot be undone.'**
+  /// **'All current expenses, trips, goals and recurring rules will be replaced by the backup. This cannot be undone.'**
   String get restoreConfirmBody;
 
   /// No description provided for @restoreAction.
@@ -2247,6 +2127,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset'**
   String get reset;
+
+  /// No description provided for @confirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get confirmPassword;
+
+  /// No description provided for @passwordsDontMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords don\'t match.'**
+  String get passwordsDontMatch;
+
+  /// No description provided for @authUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get authUnexpectedError;
 }
 
 class _AppLocalizationsDelegate

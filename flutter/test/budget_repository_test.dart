@@ -143,29 +143,6 @@ void main() {
     });
   });
 
-  group('debts', () {
-    test('paying in full settles and can be logged as an expense', () async {
-      await repo.addDebt(
-        personName: 'Sami',
-        direction: 'i_owe',
-        amountMinor: 50000,
-        currency: 'TND',
-      );
-      final debt = (await repo.debts()).single;
-      await repo.payDebt(
-        debt: debt,
-        payMinor: 50000,
-        recordAsExpenseTitle: 'Debt payment: Sami',
-      );
-
-      expect(await repo.debts(), isEmpty);
-      final settled = (await repo.debts(settled: true)).single;
-      expect(settled.originalAmountMinor, 50000);
-      final expenses = await repo.monthlyExpenses(DateTime.now());
-      expect(expenses.single.amountMinor, 50000);
-    });
-  });
-
   test('special purchase can be marked purchased', () async {
     await repo.addSpecialPurchase(
         title: 'Phone', amountMinor: 200000, currency: 'TND');

@@ -160,9 +160,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get savings => 'الادخار';
 
   @override
-  String get debtTracker => 'متابعة الديون';
-
-  @override
   String get subFoodDining => 'الطعام والمطاعم';
 
   @override
@@ -240,16 +237,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String youOweOwed(String owe, String owed) {
-    return 'عليك $owe · لك $owed';
-  }
-
-  @override
-  String netPosition(String amount) {
-    return 'الصافي: $amount';
-  }
-
-  @override
   String spentAmount(String amount) {
     return 'المصروف $amount';
   }
@@ -272,9 +259,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addGoalToStart => 'أضف هدفًا للبدء';
-
-  @override
-  String get noActiveDebts => 'لا توجد ديون جارية';
 
   @override
   String get quickAdd => 'إضافة سريعة';
@@ -482,73 +466,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get autoSave => 'ادخار تلقائي';
 
   @override
-  String get noActiveDebtsLong =>
-      'لا توجد ديون جارية. أضف من تدين له أو من يدين لك.';
-
-  @override
-  String get iOwe => 'عليّ';
-
-  @override
-  String get owedToMe => 'لي';
-
-  @override
-  String get net => 'الصافي';
-
-  @override
-  String dueOn(String date) {
-    return 'يستحق في $date';
-  }
-
-  @override
-  String originalAmount(String amount) {
-    return 'المبلغ الأصلي $amount';
-  }
-
-  @override
   String get settled => 'مسدَّد';
-
-  @override
-  String get settledHistory => 'سجل الديون المسدَّدة';
-
-  @override
-  String get noSettledDebts => 'لا توجد ديون مسدَّدة بعد.';
-
-  @override
-  String get addDebt => 'إضافة دين';
-
-  @override
-  String get person => 'الشخص';
 
   @override
   String get dueDate => 'تاريخ الاستحقاق';
 
   @override
-  String payPerson(String name) {
-    return 'الدفع لـ $name';
-  }
-
-  @override
-  String receiveFrom(String name) {
-    return 'دفعة من $name';
-  }
-
-  @override
   String payment(String currency) {
     return 'الدفعة ($currency)';
-  }
-
-  @override
-  String get settleAll => 'تسديد الكل';
-
-  @override
-  String get pay => 'دفع';
-
-  @override
-  String get recordAsExpense => 'أضفه أيضًا إلى المصاريف الشهرية';
-
-  @override
-  String debtPaymentTitle(String name) {
-    return 'سداد دين: $name';
   }
 
   @override
@@ -997,7 +922,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get restoreConfirmBody =>
-      'سيتم استبدال كل المصاريف والرحلات والأهداف والديون والقواعد المتكررة الحالية بالنسخة الاحتياطية. لا يمكن التراجع عن ذلك.';
+      'سيتم استبدال كل المصاريف والرحلات والأهداف والقواعد المتكررة الحالية بالنسخة الاحتياطية. لا يمكن التراجع عن ذلك.';
 
   @override
   String get restoreAction => 'استعادة';
@@ -1218,4 +1143,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reset => 'إعادة تعيين';
+
+  @override
+  String get confirmPassword => 'تأكيد كلمة المرور';
+
+  @override
+  String get passwordsDontMatch => 'كلمتا المرور غير متطابقتين.';
+
+  @override
+  String get authUnexpectedError => 'حدث خطأ ما. يرجى المحاولة مرة أخرى.';
 }

@@ -93,7 +93,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   String _pin = '';
   String? _error;
   int _failures = 0;
-  DateTime? _blockedUntil;
+  int _cooldownLeft = 0; // seconds
   Timer? _ticker;
 
   @override
@@ -108,8 +108,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     super.dispose();
   }
 
-  bool get _blocked =>
-      _blockedUntil != null && DateTime.now().isBefore(_blockedUntil!);
+  bool get _blocked => _cooldownLeft > 0;
 
   void _unlock() {
     ref.read(appLockedProvider.notifier).state = false;
@@ -161,23 +160,22 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _error = l10n.wrongPin;
       if (_failures >= _maxAttempts) {
         _failures = 0;
-        _blockedUntil = DateTime.now().add(_cooldown);
+        _cooldownLeft = _cooldown.inSeconds;
         _ticker?.cancel();
         _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
           if (!mounted) return timer.cancel();
-          if (!_blocked) timer.cancel();
-          setState(() {});
+          setState(() => _cooldownLeft--);
+          if (!_blocked) {
+            timer.cancel();
+            _error = null;
+          }
         });
       }
     });
   }
 
   Future<void> _signOut() async {
-    if (ref.read(demoModeProvider)) await setDemoMode(ref, false);
-    await ref.read(googleAuthRepositoryProvider).signOut();
-    await ref.read(localAuthRepositoryProvider).logout();
-    ref.read(currentUserProvider.notifier).state = null;
-    _unlock();
+    await signOutUser(ref);
     widget.navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -190,8 +188,6 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final theme = Theme.of(context);
     final pinEnabled = ref.watch(pinEnabledProvider);
     final biometricEnabled = ref.watch(biometricEnabledProvider);
-    final secondsLeft =
-        _blocked ? _blockedUntil!.difference(DateTime.now()).inSeconds + 1 : 0;
 
     return Material(
       color: theme.scaffoldBackgroundColor,
@@ -247,7 +243,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   SizedBox(
                     height: 20,
                     child: Text(
-                      _blocked ? l10n.tryAgainIn(secondsLeft) : (_error ?? ''),
+                      _blocked ? l10n.tryAgainIn(_cooldownLeft) : (_error ?? ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: theme.colorScheme.error),
                     ),

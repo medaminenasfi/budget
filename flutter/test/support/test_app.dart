@@ -12,21 +12,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:smart_budget_manager/core/l10n.dart';
-import 'package:smart_budget_manager/core/theme/app_theme.dart';
 import 'package:smart_budget_manager/data/local/database.dart';
 import 'package:smart_budget_manager/logic/budget_providers.dart';
 import 'package:smart_budget_manager/presentation/shell/main_shell.dart';
+import 'package:smart_budget_manager/presentation/widgets/ui_kit.dart';
 
 const testUserId = 1;
 
 /// Stubs the plugins the app touches (secure storage, biometrics,
-/// notifications) so widget tests run without a device.
-void stubPlugins() {
+/// notifications) so widget tests run without a device. Returns the fake
+/// secure storage; by default it holds a session for [testUserId].
+Map<String, String> stubPlugins({
+  Map<String, String>? secureStorage,
+  Map<String, Object> prefs = const {},
+}) {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(prefs);
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final secure = <String, String>{'session_user_id': '$testUserId'};
+  final secure =
+      secureStorage ?? <String, String>{'session_user_id': '$testUserId'};
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
     (call) async {
@@ -59,6 +64,7 @@ void stubPlugins() {
     const MethodChannel('dexterous.com/flutter/local_notifications'),
     (call) async => null,
   );
+  return secure;
 }
 
 bool _fontsLoaded = false;
@@ -133,6 +139,7 @@ Future<void> pumpShell(
   ThemeMode themeMode = ThemeMode.light,
   List<Override> overrides = const [],
   Widget home = const MainShell(),
+  String locale = 'en',
 }) async {
   await tester.runAsync(loadAppFonts);
   await tester.pumpWidget(
@@ -147,7 +154,7 @@ Future<void> pumpShell(
       child: Consumer(
         builder: (context, ref, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
-          locale: const Locale('en'),
+          locale: Locale(locale),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -158,6 +165,8 @@ Future<void> pumpShell(
           theme: buildAppTheme(Brightness.light),
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: themeMode,
+          // Same tablet frame as the real app (main.dart).
+          builder: (context, child) => ResponsiveFrame(child: child!),
           home: home,
         ),
       ),
@@ -174,6 +183,39 @@ Future<void> settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 50));
   }
   await tester.pumpAndSettle();
+}
+
+/// Pumps until [finder] matches, for steps that wait on real work (password
+/// hashing, database I/O) that may be slow on a device. Fails after
+/// [timeout] instead of hanging.
+Future<void> waitFor(WidgetTester tester, Finder finder,
+    {Duration timeout = const Duration(seconds: 20)}) async {
+  final end = DateTime.now().add(timeout);
+  while (finder.evaluate().isEmpty) {
+    if (DateTime.now().isAfter(end)) {
+      final texts = find
+          .byType(Text)
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .whereType<String>()
+          .join(' | ');
+      final screens = find
+          .byWidgetPredicate((w) => w.runtimeType.toString().endsWith('Screen') ||
+              w is MainShell ||
+              w is CircularProgressIndicator ||
+              w is ErrorWidget)
+          .evaluate()
+          .map((e) => e.widget.runtimeType)
+          .toSet();
+      throw TestFailure('Timed out after $timeout waiting for $finder. '
+          'On screen: $texts; widgets: $screens; '
+          'exception: ${tester.takeException()}');
+    }
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await settle(tester);
 }
 
 /// Taps the bottom-navigation destination labelled [label].

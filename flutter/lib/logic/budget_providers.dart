@@ -57,6 +57,32 @@ Future<void> setDemoMode(WidgetRef ref, bool enabled) async {
       await ref.read(settingsRepositoryProvider).getProfile();
 }
 
+/// Finishes any successful sign-in (password, sign-up or Google): loads the
+/// user's currency and makes them the current user. The session itself was
+/// already saved by the auth repository. The user just proved who they are,
+/// so the app is not locked.
+Future<void> completeSignIn(WidgetRef ref, UserProfile profile) async {
+  final currency = await ref.read(settingsRepositoryProvider).getCurrency();
+  await ref.read(appCurrencyProvider.notifier).setCurrency(currency);
+  ref.read(appTabProvider.notifier).state = AppTab.home;
+  ref.read(appLockedProvider.notifier).state = false;
+  ref.read(currentUserProvider.notifier).state = profile;
+}
+
+/// Ends the session everywhere. The app lock (PIN and biometrics) belongs to
+/// the signed-in session, so it is cleared too; otherwise the next person to
+/// sign in, or a user who forgot their PIN, would be locked out.
+Future<void> signOutUser(WidgetRef ref) async {
+  if (ref.read(demoModeProvider)) await setDemoMode(ref, false);
+  await ref.read(googleAuthRepositoryProvider).signOut();
+  await ref.read(localAuthRepositoryProvider).logout();
+  await ref.read(pinEnabledProvider.notifier).clearPin();
+  await ref.read(biometricEnabledProvider.notifier).setEnabled(false);
+  ref.read(appTabProvider.notifier).state = AppTab.home;
+  ref.read(appLockedProvider.notifier).state = false;
+  ref.read(currentUserProvider.notifier).state = null;
+}
+
 final backupRepositoryProvider = Provider<BackupRepository>((ref) {
   return BackupRepository(ref.watch(databaseProvider));
 });
@@ -179,7 +205,8 @@ class _CurrencyNotifier extends StateNotifier<String> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    state = prefs.getString('app_currency') ?? 'TND';
+    final saved = prefs.getString('app_currency');
+    state = kSupportedCurrencies.contains(saved) ? saved! : 'TND';
   }
 
   Future<void> setCurrency(String currency) async {
@@ -565,7 +592,7 @@ final filteredMonthlyExpensesProvider =
 });
 
 // ---------------------------------------------------------------------------
-// Special, travel, savings, debts
+// Special, travel, savings
 // ---------------------------------------------------------------------------
 
 final specialPurchasesProvider =
@@ -670,12 +697,27 @@ String formatAmount(int minorTnd, String currency, {double? exchangeRate}) {
   if (currency == 'TND') {
     final sign = minorTnd < 0 ? '-' : '';
     final absolute = minorTnd.abs();
-    return '$sign${(absolute / 1000).toStringAsFixed(3)} TND';
+    return '$sign${groupThousands((absolute / 1000).toStringAsFixed(3))} TND';
   }
   final rate = exchangeRate ?? displayRateFor(currency);
   final converted = minorTnd / 1000 / rate;
   final sign = converted < 0 ? '-' : '';
-  return '$sign${converted.abs().toStringAsFixed(2)} ${currencySymbol(currency)}';
+  return '$sign${groupThousands(converted.abs().toStringAsFixed(2))} '
+      '${currencySymbol(currency)}';
+}
+
+/// Adds thousands separators to a plain decimal string: "1234567.500" →
+/// "1,234,567.500". Display only — input fields and CSV stay ungrouped.
+String groupThousands(String plain) {
+  final dot = plain.indexOf('.');
+  final whole = dot < 0 ? plain : plain.substring(0, dot);
+  final fraction = dot < 0 ? '' : plain.substring(dot);
+  final buffer = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(whole[i]);
+  }
+  return '$buffer$fraction';
 }
 
 /// Formats an amount already in [currency]'s own minor units
@@ -683,9 +725,10 @@ String formatAmount(int minorTnd, String currency, {double? exchangeRate}) {
 String formatMinor(int minor, String currency) {
   final sign = minor < 0 ? '-' : '';
   if (currency == 'TND') {
-    return '$sign${(minor.abs() / 1000).toStringAsFixed(3)} TND';
+    return '$sign${groupThousands((minor.abs() / 1000).toStringAsFixed(3))} TND';
   }
-  return '$sign${(minor.abs() / 100).toStringAsFixed(2)} ${currencySymbol(currency)}';
+  return '$sign${groupThousands((minor.abs() / 100).toStringAsFixed(2))} '
+      '${currencySymbol(currency)}';
 }
 
 /// Legacy alias — formats TND millis with TND symbol.

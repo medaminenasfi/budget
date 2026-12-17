@@ -161,9 +161,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savings => 'Savings';
 
   @override
-  String get debtTracker => 'Debt Tracker';
-
-  @override
   String get subFoodDining => 'Food & Dining';
 
   @override
@@ -241,16 +238,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String youOweOwed(String owe, String owed) {
-    return 'You owe $owe · Owed $owed';
-  }
-
-  @override
-  String netPosition(String amount) {
-    return 'Net: $amount';
-  }
-
-  @override
   String spentAmount(String amount) {
     return 'Spent $amount';
   }
@@ -273,9 +260,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addGoalToStart => 'Add a goal to start';
-
-  @override
-  String get noActiveDebts => 'No active debts';
 
   @override
   String get quickAdd => 'Quick add';
@@ -483,73 +467,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoSave => 'Auto-save';
 
   @override
-  String get noActiveDebtsLong =>
-      'No active debts. Add who you owe or who owes you.';
-
-  @override
-  String get iOwe => 'I owe';
-
-  @override
-  String get owedToMe => 'Owed to me';
-
-  @override
-  String get net => 'Net';
-
-  @override
-  String dueOn(String date) {
-    return 'Due $date';
-  }
-
-  @override
-  String originalAmount(String amount) {
-    return 'Originally $amount';
-  }
-
-  @override
   String get settled => 'Settled';
-
-  @override
-  String get settledHistory => 'Settled history';
-
-  @override
-  String get noSettledDebts => 'No settled debts yet.';
-
-  @override
-  String get addDebt => 'Add debt';
-
-  @override
-  String get person => 'Person';
 
   @override
   String get dueDate => 'Due date';
 
   @override
-  String payPerson(String name) {
-    return 'Pay $name';
-  }
-
-  @override
-  String receiveFrom(String name) {
-    return 'Payment from $name';
-  }
-
-  @override
   String payment(String currency) {
     return 'Payment ($currency)';
-  }
-
-  @override
-  String get settleAll => 'Settle all';
-
-  @override
-  String get pay => 'Pay';
-
-  @override
-  String get recordAsExpense => 'Also add to Monthly Expenses';
-
-  @override
-  String debtPaymentTitle(String name) {
-    return 'Debt payment: $name';
   }
 
   @override
@@ -998,7 +923,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreConfirmBody =>
-      'All current expenses, trips, goals, debts and recurring rules will be replaced by the backup. This cannot be undone.';
+      'All current expenses, trips, goals and recurring rules will be replaced by the backup. This cannot be undone.';
 
   @override
   String get restoreAction => 'Restore';
@@ -1222,4 +1147,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reset => 'Reset';
+
+  @override
+  String get confirmPassword => 'Confirm password';
+
+  @override
+  String get passwordsDontMatch => 'Passwords don\'t match.';
+
+  @override
+  String get authUnexpectedError => 'Something went wrong. Please try again.';
 }

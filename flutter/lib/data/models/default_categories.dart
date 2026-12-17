@@ -38,19 +38,10 @@ const List<Map<String, dynamic>> kIncomeSubcategories = [
   {'name': 'Other Income', 'icon': 'attach_money'},
 ];
 
-const List<String> kSupportedCurrencies = [
-  'TND',
-  'EUR',
-  'USD',
-  'GBP',
-  'MAD',
-  'DZD',
-  'SAR',
-  'AED',
-  'JPY',
-  'CNY',
-];
+/// Currencies the app offers: Tunisian dinar, euro and US dollar.
+const List<String> kSupportedCurrencies = ['TND', 'EUR', 'USD'];
 
+/// Symbols, including older currencies so existing entries still display.
 const Map<String, String> kCurrencySymbols = {
   'TND': 'TND',
   'EUR': '€',

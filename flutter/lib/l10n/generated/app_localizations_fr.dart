@@ -161,9 +161,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get savings => 'Épargne';
 
   @override
-  String get debtTracker => 'Suivi des dettes';
-
-  @override
   String get subFoodDining => 'Restaurants';
 
   @override
@@ -241,16 +238,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String youOweOwed(String owe, String owed) {
-    return 'Vous devez $owe · On vous doit $owed';
-  }
-
-  @override
-  String netPosition(String amount) {
-    return 'Solde net : $amount';
-  }
-
-  @override
   String spentAmount(String amount) {
     return 'Dépensé $amount';
   }
@@ -273,9 +260,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get addGoalToStart => 'Ajoutez un objectif pour commencer';
-
-  @override
-  String get noActiveDebts => 'Aucune dette en cours';
 
   @override
   String get quickAdd => 'Ajout rapide';
@@ -483,73 +467,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get autoSave => 'Épargne auto';
 
   @override
-  String get noActiveDebtsLong =>
-      'Aucune dette en cours. Ajoutez à qui vous devez ou qui vous doit.';
-
-  @override
-  String get iOwe => 'Je dois';
-
-  @override
-  String get owedToMe => 'On me doit';
-
-  @override
-  String get net => 'Net';
-
-  @override
-  String dueOn(String date) {
-    return 'Échéance $date';
-  }
-
-  @override
-  String originalAmount(String amount) {
-    return 'Initialement $amount';
-  }
-
-  @override
   String get settled => 'Réglée';
-
-  @override
-  String get settledHistory => 'Historique des dettes réglées';
-
-  @override
-  String get noSettledDebts => 'Aucune dette réglée.';
-
-  @override
-  String get addDebt => 'Ajouter une dette';
-
-  @override
-  String get person => 'Personne';
 
   @override
   String get dueDate => 'Échéance';
 
   @override
-  String payPerson(String name) {
-    return 'Payer $name';
-  }
-
-  @override
-  String receiveFrom(String name) {
-    return 'Paiement de $name';
-  }
-
-  @override
   String payment(String currency) {
     return 'Paiement ($currency)';
-  }
-
-  @override
-  String get settleAll => 'Tout régler';
-
-  @override
-  String get pay => 'Payer';
-
-  @override
-  String get recordAsExpense => 'Ajouter aussi aux dépenses mensuelles';
-
-  @override
-  String debtPaymentTitle(String name) {
-    return 'Remboursement : $name';
   }
 
   @override
@@ -1002,7 +927,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get restoreConfirmBody =>
-      'Toutes les dépenses, voyages, objectifs, dettes et règles récurrentes actuels seront remplacés par la sauvegarde. Cette action est irréversible.';
+      'Toutes les dépenses, voyages, objectifs et règles récurrentes actuels seront remplacés par la sauvegarde. Cette action est irréversible.';
 
   @override
   String get restoreAction => 'Restaurer';
@@ -1226,4 +1151,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get reset => 'Réinitialiser';
+
+  @override
+  String get confirmPassword => 'Confirmer le mot de passe';
+
+  @override
+  String get passwordsDontMatch => 'Les mots de passe ne correspondent pas.';
+
+  @override
+  String get authUnexpectedError =>
+      'Une erreur s\'est produite. Veuillez réessayer.';
 }

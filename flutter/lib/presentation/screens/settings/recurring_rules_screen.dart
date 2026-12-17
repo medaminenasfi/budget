@@ -18,110 +18,116 @@ class RecurringRulesScreen extends ConsumerWidget {
     final rules = ref.watch(recurringRulesProvider);
     final goals = ref.watch(savingsRecordsProvider).valueOrNull ?? const [];
     final goalNames = {for (final goal in goals) goal.id: goal.title};
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.recurringExpenses),
-        actions: [
-          IconButton(
-            tooltip: l10n.processDueRules,
-            onPressed: () async {
-              final applied = await ref
-                  .read(budgetRepositoryProvider)
-                  .processDueRecurringRules(DateTime.now());
-              invalidateMoneyProviders(ref);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.appliedCount(applied))),
-                );
-              }
-            },
-            icon: const Icon(Icons.sync),
-          ),
-        ],
-      ),
-      body: rules.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (items) => ListView(
-          padding: AppSpacing.pagePadding,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(l10n.recurringIntro, style: context.text.bodySmall),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (items.isEmpty)
-              EmptyMessage(l10n.noRecurringRules,
-                  icon: Icons.event_repeat_outlined)
-            else
-              ...items.map(
-                (rule) {
-                  final isAutoSave = rule.savingsGoalId != null;
-                  final target = isAutoSave
-                      ? l10n.autoSaveInto(goalNames[rule.savingsGoalId] ?? '—')
-                      : subcategoryLabel(l10n, rule.subcategory);
-                  return AppCard(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      leading: CategoryIcon(
-                        color:
-                            isAutoSave ? AppColors.savings : AppColors.primary,
-                        icon: isAutoSave
-                            ? Icons.savings_outlined
-                            : Icons.repeat_rounded,
-                      ),
-                      title: Text(rule.title,
-                          style: context.text.titleSmall?.copyWith(
-                              color: rule.active
-                                  ? null
-                                  : context.palette.textMuted)),
-                      subtitle: Text(
-                        '${formatMinor(rule.amountMinor, rule.currency)} · '
-                        '${frequencyLabel(l10n, rule.frequency)} · $target\n'
-                        '${rule.active ? l10n.nextDue(shortDate(rule.nextDueDate)) : l10n.rulePaused}',
-                      ),
-                      isThreeLine: true,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Switch(
-                            value: rule.active,
-                            onChanged: (on) async {
-                              await ref
-                                  .read(budgetRepositoryProvider)
-                                  .setRecurringRuleActive(rule.id, on);
-                              ref.invalidate(recurringRulesProvider);
-                            },
-                          ),
-                          IconButton(
-                            tooltip: l10n.delete,
-                            onPressed: () async {
-                              await ref
-                                  .read(budgetRepositoryProvider)
-                                  .deleteRecurringRule(rule.id);
-                              ref.invalidate(recurringRulesProvider);
-                            },
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
-                      ),
-                    ),
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.recurringExpenses),
+          actions: [
+            IconButton(
+              tooltip: l10n.processDueRules,
+              onPressed: () async {
+                final applied = await ref
+                    .read(budgetRepositoryProvider)
+                    .processDueRecurringRules(DateTime.now());
+                invalidateMoneyProviders(ref);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.appliedCount(applied))),
                   );
-                },
-              ),
+                }
+              },
+              icon: const Icon(Icons.sync),
+            ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab-recurring',
-        tooltip: l10n.addRecurring,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const AddRecurringRuleDialog(),
+        body: rules.when(
+          skipLoadingOnReload: true,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => LoadError(error),
+          data: (items) => ListView(
+            padding: AppSpacing.pagePadding,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(l10n.recurringIntro, style: context.text.bodySmall),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (items.isEmpty)
+                EmptyMessage(l10n.noRecurringRules,
+                    icon: Icons.event_repeat_outlined)
+              else
+                ...items.map(
+                  (rule) {
+                    final isAutoSave = rule.savingsGoalId != null;
+                    final target = isAutoSave
+                        ? l10n
+                            .autoSaveInto(goalNames[rule.savingsGoalId] ?? '—')
+                        : subcategoryLabel(l10n, rule.subcategory);
+                    return AppCard(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: ListTile(
+                        leading: CategoryIcon(
+                          color: isAutoSave
+                              ? AppColors.savings
+                              : AppColors.primary,
+                          icon: isAutoSave
+                              ? Icons.savings_outlined
+                              : Icons.repeat_rounded,
+                        ),
+                        title: Text(rule.title,
+                            style: context.text.titleSmall?.copyWith(
+                                color: rule.active
+                                    ? null
+                                    : context.palette.textMuted)),
+                        subtitle: Text(
+                          '${formatMinor(rule.amountMinor, rule.currency)} · '
+                          '${frequencyLabel(l10n, rule.frequency)} · $target\n'
+                          '${rule.active ? l10n.nextDue(shortDate(rule.nextDueDate)) : l10n.rulePaused}',
+                        ),
+                        isThreeLine: true,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Switch(
+                              value: rule.active,
+                              onChanged: (on) async {
+                                await ref
+                                    .read(budgetRepositoryProvider)
+                                    .setRecurringRuleActive(rule.id, on);
+                                ref.invalidate(recurringRulesProvider);
+                              },
+                            ),
+                            IconButton(
+                              tooltip: l10n.delete,
+                              onPressed: () async {
+                                await ref
+                                    .read(budgetRepositoryProvider)
+                                    .deleteRecurringRule(rule.id);
+                                ref.invalidate(recurringRulesProvider);
+                              },
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
-        child: const Icon(Icons.add),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton(
+            heroTag: 'fab-recurring',
+            tooltip: l10n.addRecurring,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AddRecurringRuleDialog(),
+            ),
+            child: const Icon(Icons.add),
+          ),
+        ),
       ),
     );
   }

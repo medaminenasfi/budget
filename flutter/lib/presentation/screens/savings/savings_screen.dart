@@ -20,116 +20,121 @@ class SavingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final summary = ref.watch(savingsSummaryProvider);
     final records = ref.watch(savingsRecordsProvider);
-    return Scaffold(
-      appBar: embedded
-          ? null
-          : AppBar(
-              title: Text(l10n.savings),
-              actions: [
-                IconButton(
-                  tooltip: l10n.autoSave,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const AddRecurringRuleDialog(
-                        initialKind: RuleKind.autoSave),
+    return FabScrollScope(
+      child: Scaffold(
+        appBar: embedded
+            ? null
+            : AppBar(
+                title: Text(l10n.savings),
+                actions: [
+                  IconButton(
+                    tooltip: l10n.autoSave,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const AddRecurringRuleDialog(
+                          initialKind: RuleKind.autoSave),
+                    ),
+                    icon: const Icon(Icons.event_repeat),
                   ),
-                  icon: const Icon(Icons.event_repeat),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-              ],
-            ),
-      body: summary.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => LoadError(error),
-        data: (savingSummary) => records.when(
+                  const SizedBox(width: AppSpacing.xs),
+                ],
+              ),
+        body: summary.when(
           skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => LoadError(error),
-          data: (items) {
-            final query = ref.watch(savingsSearchProvider).toLowerCase();
-            final visible = items
-                .where((item) =>
-                    query.isEmpty || item.title.toLowerCase().contains(query))
-                .toList();
-            return ListView(
-              padding: AppSpacing.pagePadding,
-              children: [
-                SummaryMetricsCard(
-                  summary: savingSummary,
-                  budgetLabel: l10n.goals,
-                  spentLabel: l10n.saved,
-                  isGoal: true,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(l10n.savingsIntro, style: context.text.bodySmall),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppSearchField(
-                  hint: l10n.searchSavings,
-                  initialValue: ref.read(savingsSearchProvider),
-                  onChanged: (value) =>
-                      ref.read(savingsSearchProvider.notifier).state = value,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (visible.isEmpty)
-                  EmptyMessage(
-                    l10n.noSavingsGoals,
-                    icon: Icons.savings_outlined,
-                  )
-                else
-                  ...visible.map(
-                    (item) => Dismissible(
-                      key: ValueKey(item.id),
-                      direction: DismissDirection.endToStart,
-                      background: deleteBackground(),
-                      onDismissed: (_) async {
-                        await ref
-                            .read(budgetRepositoryProvider)
-                            .deleteSaving(item.id);
-                        invalidateMoneyProviders(ref);
-                      },
-                      child: FundingItemCard(
-                        item: item,
-                        onAddMoney: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => ContributeDialog(
-                            item: item,
-                            onSave: (amount) async {
-                              await ref
-                                  .read(budgetRepositoryProvider)
-                                  .contributeToSaving(
-                                    item: item,
-                                    addMinor: amount,
-                                  );
-                              ref.invalidate(contributionsProvider(item.id));
-                              invalidateMoneyProviders(ref);
-                            },
+          data: (savingSummary) => records.when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => LoadError(error),
+            data: (items) {
+              final query = ref.watch(savingsSearchProvider).toLowerCase();
+              final visible = items
+                  .where((item) =>
+                      query.isEmpty || item.title.toLowerCase().contains(query))
+                  .toList();
+              return ListView(
+                padding: AppSpacing.pagePadding,
+                children: [
+                  SummaryMetricsCard(
+                    summary: savingSummary,
+                    budgetLabel: l10n.goals,
+                    spentLabel: l10n.saved,
+                    isGoal: true,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child:
+                        Text(l10n.savingsIntro, style: context.text.bodySmall),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppSearchField(
+                    hint: l10n.searchSavings,
+                    initialValue: ref.read(savingsSearchProvider),
+                    onChanged: (value) =>
+                        ref.read(savingsSearchProvider.notifier).state = value,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (visible.isEmpty)
+                    EmptyMessage(
+                      l10n.noSavingsGoals,
+                      icon: Icons.savings_outlined,
+                    )
+                  else
+                    ...visible.map(
+                      (item) => Dismissible(
+                        key: ValueKey(item.id),
+                        direction: DismissDirection.endToStart,
+                        background: deleteBackground(),
+                        onDismissed: (_) async {
+                          await ref
+                              .read(budgetRepositoryProvider)
+                              .deleteSaving(item.id);
+                          invalidateMoneyProviders(ref);
+                        },
+                        child: FundingItemCard(
+                          item: item,
+                          onAddMoney: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => ContributeDialog(
+                              item: item,
+                              onSave: (amount) async {
+                                await ref
+                                    .read(budgetRepositoryProvider)
+                                    .contributeToSaving(
+                                      item: item,
+                                      addMinor: amount,
+                                    );
+                                ref.invalidate(contributionsProvider(item.id));
+                                invalidateMoneyProviders(ref);
+                              },
+                            ),
                           ),
-                        ),
-                        onEdit: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => AddSavingDialog(initial: item),
+                          onEdit: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => AddSavingDialog(initial: item),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab-savings',
-        tooltip: l10n.addSavingsGoal,
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => const AddSavingDialog(),
+        floatingActionButton: AutoHideFab(
+          child: FloatingActionButton.extended(
+            heroTag: 'fab-savings',
+            tooltip: l10n.addSavingsGoal,
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AddSavingDialog(),
+            ),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.addGoal),
+          ),
         ),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(l10n.addGoal),
       ),
     );
   }

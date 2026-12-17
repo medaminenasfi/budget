@@ -30,7 +30,11 @@ class CurrencyDropdown extends StatelessWidget {
       initialValue: value,
       decoration: InputDecoration(labelText: context.l10n.currency),
       items: [
-        for (final currency in currencies)
+        for (final currency in [
+          ...currencies,
+          // An older entry in a currency no longer offered stays editable.
+          if (!currencies.contains(value)) value,
+        ])
           DropdownMenuItem(value: currency, child: Text(currency)),
       ],
       onChanged: (selected) {

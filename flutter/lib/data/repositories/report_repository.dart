@@ -46,7 +46,7 @@ String _date(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
 
-/// Categories that appear in reports (the debt tracker was removed).
+/// Categories that appear in reports.
 const reportCategories = {
   'monthly': 'Monthly Expenses',
   'special': 'Special Purchases',

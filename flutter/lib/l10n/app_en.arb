@@ -85,7 +85,6 @@
   "specialPurchases": "Special Purchases",
   "travel": "Travel",
   "savings": "Savings",
-  "debtTracker": "Debt Tracker",
   "subFoodDining": "Food & Dining",
   "subGroceries": "Groceries",
   "subTransport": "Transport",
@@ -140,26 +139,6 @@
       }
     }
   },
-  "youOweOwed": "You owe {owe} · Owed {owed}",
-  "@youOweOwed": {
-    "description": "Debt badge on Home",
-    "placeholders": {
-      "owe": {
-        "type": "String"
-      },
-      "owed": {
-        "type": "String"
-      }
-    }
-  },
-  "netPosition": "Net: {amount}",
-  "@netPosition": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "spentAmount": "Spent {amount}",
   "@spentAmount": {
     "placeholders": {
@@ -187,7 +166,6 @@
   "noBudgetSet": "No budget set",
   "addPurchaseToStart": "Add a purchase to start",
   "addGoalToStart": "Add a goal to start",
-  "noActiveDebts": "No active debts",
   "quickAdd": "Quick add",
   "accountAndSettings": "Account & settings",
   "sixMonthTrend": "Six-month trend",
@@ -357,63 +335,12 @@
   },
   "savingsGoal": "Savings goal",
   "autoSave": "Auto-save",
-  "noActiveDebtsLong": "No active debts. Add who you owe or who owes you.",
-  "iOwe": "I owe",
-  "owedToMe": "Owed to me",
-  "net": "Net",
-  "dueOn": "Due {date}",
-  "@dueOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "originalAmount": "Originally {amount}",
-  "@originalAmount": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "settled": "Settled",
-  "settledHistory": "Settled history",
-  "noSettledDebts": "No settled debts yet.",
-  "addDebt": "Add debt",
-  "person": "Person",
   "dueDate": "Due date",
-  "payPerson": "Pay {name}",
-  "@payPerson": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "receiveFrom": "Payment from {name}",
-  "@receiveFrom": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "payment": "Payment ({currency})",
   "@payment": {
     "placeholders": {
       "currency": {
-        "type": "String"
-      }
-    }
-  },
-  "settleAll": "Settle all",
-  "pay": "Pay",
-  "recordAsExpense": "Also add to Monthly Expenses",
-  "debtPaymentTitle": "Debt payment: {name}",
-  "@debtPaymentTitle": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -643,7 +570,7 @@
   "restoreData": "Restore from backup",
   "restoreDataSubtitle": "Replace current data with a JSON backup",
   "restoreConfirmTitle": "Restore backup?",
-  "restoreConfirmBody": "All current expenses, trips, goals, debts and recurring rules will be replaced by the backup. This cannot be undone.",
+  "restoreConfirmBody": "All current expenses, trips, goals and recurring rules will be replaced by the backup. This cannot be undone.",
   "restoreAction": "Restore",
   "backupSaved": "Backup saved",
   "exportReport": "Export report",
@@ -753,5 +680,8 @@
   "demoBadge": "Demo data",
   "turnOn": "Turn on",
   "turnOff": "Turn off",
-  "reset": "Reset"
+  "reset": "Reset",
+  "confirmPassword": "Confirm password",
+  "passwordsDontMatch": "Passwords don't match.",
+  "authUnexpectedError": "Something went wrong. Please try again."
 }

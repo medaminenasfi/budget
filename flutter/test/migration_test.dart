@@ -19,7 +19,7 @@ const _v6Schema = [
 ];
 
 void main() {
-  test('upgrading from v6 moves legacy data into the v7 columns', () async {
+  test('upgrading from v6 moves legacy data and drops the debt tracker', () async {
     final jan31 = DateTime(2026, 1, 31).millisecondsSinceEpoch ~/ 1000;
     final db = AppDatabase(NativeDatabase.memory(setup: (raw) {
       for (final statement in _v6Schema) {
@@ -28,7 +28,8 @@ void main() {
       raw.execute(
           "INSERT INTO categories (id, type, name, icon, color_value) VALUES "
           "(1, 'monthly', 'Monthly Expenses', 'calendar_month', 0), "
-          "(4, 'savings', 'Savings', 'savings', 0)");
+          "(4, 'savings', 'Savings', 'savings', 0), "
+          "(5, 'debt', 'Debt Tracker', 'account_balance', 0)");
       raw.execute(
           "INSERT INTO recurring_rules (id, title, category_id, amount_minor, "
           "frequency, next_due_date) VALUES (7, 'Rent', 1, 500000, 'monthly', "
@@ -55,8 +56,15 @@ void main() {
     expect(recurring.recurringRuleId, 7);
     expect(recurring.notes, isNull);
 
-    final debt = await db.select(db.debts).getSingle();
-    expect(debt.originalAmountMinor, 7000);
+    // v8: the Debt Tracker table and its unused category are gone.
+    final tables = await db
+        .customSelect("SELECT name FROM sqlite_master WHERE name = 'debts'")
+        .get();
+    expect(tables, isEmpty);
+    final debtCategories = await (db.select(db.categories)
+          ..where((c) => c.type.equals('debt')))
+        .get();
+    expect(debtCategories, isEmpty);
 
     final rule = await db.select(db.recurringRules).getSingle();
     expect(rule.savingsGoalId, isNull);

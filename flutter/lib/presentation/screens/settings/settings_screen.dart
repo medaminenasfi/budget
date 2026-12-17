@@ -309,11 +309,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed != true) return;
 
-    if (ref.read(demoModeProvider)) await setDemoMode(ref, false);
-    await ref.read(googleAuthRepositoryProvider).signOut();
-    await ref.read(localAuthRepositoryProvider).logout();
-    ref.read(currentUserProvider.notifier).state = null;
-    ref.read(appTabProvider.notifier).state = AppTab.home;
+    await signOutUser(ref);
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),

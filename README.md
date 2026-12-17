@@ -12,7 +12,7 @@ A local-first personal finance app built with **Flutter** — track monthly expe
 - **Budget alerts** — OS notifications when the monthly budget or a trip budget crosses the warning threshold (adjustable, default 80%) or 100%; each level notifies once
 - **Savings & special purchases** — contribution history per goal, purchased flag for special items
 - **Receipt photos** — camera or gallery, copied into app storage, on monthly expenses, travel expenses and special purchases
-- **Auth & app lock** — local account, Google Sign-In, and an app lock with a PIN (salted hash in secure storage) and/or biometrics, re-locking after 30 s in the background
+- **Auth & app lock** — local account (passwords stored as salted PBKDF2-SHA256; older hashes upgrade on next sign-in), Google Sign-In, and an app lock with a PIN (salted hash in secure storage) and/or biometrics, re-locking after 30 s in the background. Signing out removes the lock. Google Sign-In on Android/iOS needs the app's OAuth client (package name + SHA-1) registered in Google Cloud; on web it needs `--dart-define=GOOGLE_WEB_CLIENT_ID=…`, and its button is hidden without it
 - **Localization** — English, French, and Arabic (RTL) via `.arb` files (`flutter gen-l10n`)
 - **Dark mode** — light / dark / system, persisted across restarts
 - **Design system** — indigo/violet theme, Manrope font (bundled, OFL), shared components in `lib/core/theme/app_theme.dart` and `lib/presentation/widgets/ui_kit.dart`
@@ -52,10 +52,11 @@ Run the tests (unit, widget and user-journey tests, all on in-memory databases):
 flutter test
 ```
 
-Run the user journeys on a device or emulator:
+Run the user journeys and the sign-in / PIN-lock flows on a device or emulator:
 
 ```bash
 flutter test integration_test/journeys_test.dart -d <device-id>
+flutter test integration_test/auth_flows_test.dart -d <device-id>
 ```
 
 Capture the visual QA screenshot tour (saved to `reports/screenshots/<size>/`):
